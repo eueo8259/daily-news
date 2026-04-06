@@ -1,0 +1,86 @@
+HELP.md
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+### VS Code ###
+.vscode/
+
+
+# [백엔드] Java / Gradle (Spring Boot)
+**/build/
+**/.gradle/
+**/bin/
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# 프로젝트 개발 시 생성되는 로그 및 도움말
+**/*.log
+**/HELP.md
+
+# [프론트엔드] Node / React / Next.js
+**/node_modules/
+**/.next/
+**/dist/
+**/frontend/build/
+**/npm-debug.log*
+**/yarn-error.log*
+**/.pnp*
+**/.cache/
+
+# [보안] 설정 및 비밀 파일 (절대 커밋 금지)
+**/application-secret.yml
+**/application-local.yml
+**/.env
+**/.env*.local
+**/.env.development.local
+**/.env.test.local
+**/.env.production.local
+**/.envrc
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/secrets.*
+**/*secret*.yml
+**/*secret*.yaml
+**/*secret*.json
+**/*secret*.properties
+
+# Frontend local config
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.vercel/
+frontend/.netlify/

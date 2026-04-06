@@ -1,0 +1,66 @@
+:root {
+  font-family: "Segoe UI", sans-serif;
+  color: #f5f1e8;
+  background: #171717;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at top, rgba(228, 179, 99, 0.18), transparent 40%),
+    #171717;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+.app {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.intro {
+  width: min(720px, 100%);
+  padding: 40px;
+  border: 1px solid rgba(245, 241, 232, 0.12);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(10px);
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: #e4b363;
+  font-size: 0.9rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.intro h1 {
+  margin: 0;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: 1.05;
+}
+
+.description {
+  margin: 16px 0 0;
+  color: rgba(245, 241, 232, 0.78);
+  font-size: 1rem;
+  line-height: 1.7;
+}
