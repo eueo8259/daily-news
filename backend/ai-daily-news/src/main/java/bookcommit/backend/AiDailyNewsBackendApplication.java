@@ -4,8 +4,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-public class BookCommitBackendApplication {
+public class AiDailyNewsBackendApplication {
     public static void main(String[] args) {
-        SpringApplication.run(BookCommitBackendApplication.class, args);
+        SpringApplication.run(AiDailyNewsBackendApplication.class, args);
     }
 }
