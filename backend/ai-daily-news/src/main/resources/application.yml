@@ -1,3 +1,26 @@
 spring:
   application:
     name: ai-daily-news
+  datasource:
+    url: jdbc:sqlite:./ai-daily-news.db
+    driver-class-name: org.sqlite.JDBC
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.community.dialect.SQLiteDialect
+        format_sql: true
+    open-in-view: false
+
+app:
+  rss:
+    feeds:
+      - https://feeds.feedburner.com/TheHackersNews
+      - https://www.infoq.com/feed/ai-ml-data-eng/
+      - https://www.marktechpost.com/feed/
+  discord:
+    webhook-url: https://discord.com/api/webhooks/replace-me
+  digest:
+    cron: 0 0 9 * * *
+    zone: Asia/Seoul
