@@ -16,9 +16,10 @@ spring:
 app:
   rss:
     feeds:
-      - https://feeds.feedburner.com/TheHackersNews
-      - https://www.infoq.com/feed/ai-ml-data-eng/
-      - https://www.marktechpost.com/feed/
+      - https://openai.com/news/rss.xml
+      - https://github.blog/feed/
+      - https://huggingface.co/blog/feed.xml
+      - https://blog.google/technology/ai/rss/
   discord:
     webhook-url: https://discord.com/api/webhooks/replace-me
   digest:
