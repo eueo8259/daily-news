@@ -2,8 +2,7 @@
 name: run-verification
 description: >
   구현 완료 후 검증을 실행합니다.
-  "검증해줘", "테스트 돌려줘", "확인해줘",
-  plan.md 구현 단계 완료 시 자동 수행
+  "검증해줘", "테스트 돌려줘", "확인해줘", plan.md 구현 단계 완료 시 자동 수행
 ---
 
 # Run Verification
