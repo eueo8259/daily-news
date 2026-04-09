@@ -36,6 +36,9 @@ public class Article {
     @Column(nullable = false)
     private boolean isSelected;
 
+    @Column(nullable = false)
+    private boolean isSaved;
+
     protected Article() {
     }
 
@@ -53,6 +56,7 @@ public class Article {
         this.collectedAt = collectedAt;
         this.isAiRelated = false;
         this.isSelected = false;
+        this.isSaved = false;
     }
 
     public Long getId() {
@@ -87,11 +91,19 @@ public class Article {
         return isSelected;
     }
 
+    public boolean isSaved() {
+        return isSaved;
+    }
+
     public void markAiRelated(boolean aiRelated) {
         this.isAiRelated = aiRelated;
     }
 
     public void markSelected(boolean selected) {
         this.isSelected = selected;
+    }
+
+    public void markSaved(boolean saved) {
+        this.isSaved = saved;
     }
 }
