@@ -34,11 +34,11 @@ dependencies {
     annotationProcessor 'org.projectlombok:lombok'
 
     // Database
-    runtimeOnly 'org.xerial:sqlite-jdbc:3.50.3.0'
-    implementation 'org.hibernate.orm:hibernate-community-dialects'
+    runtimeOnly 'com.mysql:mysql-connector-j'
 
     // Test
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
