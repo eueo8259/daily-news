@@ -2,6 +2,8 @@
 
 ## evaluation-research.md 작성 규칙
 - 비교 근거, 누락/충돌, 검증 결과, 코드 품질 근거를 기록한다.
+- 각 근거는 기본적으로 짧은 bullet 요약으로 적는다.
+- 디자인/품질 항목은 세부 처방보다 문제 성격과 방향을 중심으로 적는다.
 - 필수 섹션:
   - Inputs Reviewed
   - Requirement Alignment
@@ -12,6 +14,8 @@
 
 ## evaluation-report.md 작성 규칙
 - 항목별 평가, JSON 점수, verdict, issue type을 기록한다.
+- 점수 근거는 1~2문장으로 짧게 적는다.
+- 구현자가 한 줄 지적만 맞추지 않도록 비차단 이슈는 지나치게 세세하게 쓰지 않는다.
 - 필수 섹션:
   - Summary
   - Planner Evaluation
@@ -23,6 +27,8 @@
 
 ## feedback.md 작성 규칙
 - 재작업 대상, 수정 지시, 우선순위, 재평가 조건을 기록한다.
+- required fixes는 blocking issue를 중심으로 구체적으로 쓴다.
+- recommended fixes는 개선 목표 중심으로 짧게 쓴다.
 - 필수 섹션:
   - Rework Target
   - Required Fixes

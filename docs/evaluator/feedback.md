@@ -4,17 +4,20 @@
 - generator
 
 ## Required Fixes
-1. 없음
+1. 실제 화면 기준의 읽기 리듬과 시각적 위계를 개선하라.
+2. 메인 목록과 저장 목록의 우선순위가 더 분명히 보이도록 조정하라.
+3. `docs/generator/execution.md`에 real smoke 검증 수행 사실을 반영하라.
 
 ## Recommended Fixes
-1. 네트워크 가능한 환경에서 실제 RSS 수집 실행 후 저장된 기사 수 증가와 선별 결과 생성을 한 번 확인해 execution에 보강하라.
-2. `docs/generator/execution.md`의 최종 상태 표현은 실환경 검증 수준에 맞게 유지하거나, 완료 근거를 더 보강하라.
-3. 이후 단계에서 `tier` 메타데이터가 실제 선별 우선순위에 반영되는지 추적 가능한 연결 지점을 추가하라.
+1. 화면 인상의 고유성을 높일 수 있는 시각 방향을 다시 탐색하라.
+2. formatter와 linter 스크립트를 저장소 표준 검증에 포함하라.
 
 ## Re-evaluation Conditions
 - Required documents:
-  - 현재 문서 기준으로 추가 재평가는 필수 아님
+  - 갱신된 `docs/generator/execution.md`
 - Required verification results:
-  - 필수 아님. 다만 실환경 RSS 수동 검증 결과가 추가되면 신뢰도 보강 가능
+  - `npm.cmd run build`
+  - `npm.cmd run test:e2e`
+  - 가능하면 `npm.cmd run test:e2e:real`
 - Required updates:
-  - 필수 재작업 없음
+  - 실제 화면 기준 디자인 수정 반영
