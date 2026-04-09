@@ -1,70 +1,85 @@
 # Evaluation Report
 
-## 1. 최종 판정
+## Summary
+- Evaluation Target:
+  - 아티클 수집 공급 흐름 정비를 위한 RSS 설정 구조화, 수집기 안정화, 관련 테스트 추가
+- Overall Assessment:
+  - 계획 범위 안에서 백엔드 수집 설정과 수집기 안정성을 개선했고 테스트/빌드 근거도 확보했다.
+  - 다만 실환경 수동 검증과 공급 흐름 end-to-end 재현 근거는 제한적이다.
+- Evidence Basis:
+  - planner/generator 문서
+  - 변경 코드 diff
+  - `.\gradlew.bat test build` 재실행 결과
+  - 신규 테스트 결과 XML
+
+## Planner Evaluation
+- Requirement Alignment:
+  - pass
+  - Score: 4.7
+  - 근거: 플래너는 MVP 범위와 수집 공급 흐름의 선행 조건을 분명히 제시했다.
+- Scope Definition:
+  - pass
+  - Score: 4.7
+  - 근거: 프런트 화면 구현을 제외하고 수집 채널 정리와 확장 포인트 정의에 집중하도록 범위를 통제했다.
+- Constraints and Completion Criteria:
+  - pass
+  - Score: 4.4
+  - 근거: 비-RSS 확장을 최소 범위로 제한하는 제약은 명확했다. 다만 "실행 시 DB에 아티클이 적재된다"는 완료 조건은 이번 변경만으로 직접 입증되진 않았다.
+- Verification Plan:
+  - pass
+  - Score: 4.1
+  - 근거: 테스트/빌드/수동 확인 계획이 있었지만, 네트워크 제약 환경에서 수동 확인 대체 근거까지는 세부적으로 설계돼 있지 않았다.
+
+## Generator Evaluation
+- Plan Compliance:
+  - pass
+  - Score: 4.5
+  - 근거: 실제 변경은 `RssProperties`, `RssCollector`, `application.yml`, 관련 테스트 중심으로 최신 plan과 일치한다.
+- Implementation Scope Control:
+  - pass
+  - Score: 4.4
+  - 근거: 프런트나 비-RSS 실제 수집 구현으로 범위를 넓히지 않았다. 5개 이상 파일 수정은 승인 게이트 대상이지만 execution에 기록돼 있다.
+- Execution Record Quality:
+  - pass
+  - Score: 4.2
+  - 근거: 변경 내용, 테스트, 제한 사항이 잘 정리돼 있다. 다만 최종 상태를 `완료`로 쓴 표현은 실환경 검증 공백을 고려하면 다소 강하다.
+- Verification Execution:
+  - pass
+  - Score: 4.0
+  - 근거: 백엔드 test/build는 재현 가능하다. 신규 테스트도 의미 있다. 하지만 외부 RSS를 이용한 수동 검증과 end-to-end 공급 흐름 재현 근거는 없다.
+
+## Code Quality Scores
+```json
+{
+  "design_quality": 3.0,
+  "originality": 3.4,
+  "completeness": 4.0,
+  "functionality": 4.2,
+  "readability": 4.5,
+  "maintainability": 4.5,
+  "reliability": 4.0,
+  "testability": 4.4,
+  "total_score": 4.0
+}
+```
+
+## Verdict
 - Verdict: pass
+- Reason:
+  - blocking issue는 재현되지 않았다.
+  - 계획 범위 안에서 수집 설정 구조화와 수집기 안정화가 반영됐고, 테스트/빌드 근거도 있다.
+  - 남은 공백은 실환경 검증 수준의 비차단 리스크다.
+
+## Issue Type
 - Issue Type: generator_issue
+- Reason:
+  - 남아 있는 리스크는 planner 문제보다는 generator의 검증 깊이와 execution 표현 강도에 가깝다.
 
-## 2. planner 평가
-### 2.1 요구사항 정합성
-- pass
-- 근거:
-  planner 문서는 문제 정의, 타깃 사용자, 핵심 가치, MVP 범위, 제외 범위를 포함한다.
-
-### 2.2 범위 정의
-- pass
-- 근거:
-  `docs/planner/plan.md`에 포함 범위와 제외 범위가 분리되어 있다.
-
-### 2.3 제약 조건
-- pass
-- 근거:
-  기술 구현 방식과 도구 선택을 plan 범위에서 제외한다는 제약이 유지된다.
-
-### 2.4 완료 기준 / 검증 기준
-- pass
-- 근거:
-  planner 문서는 문서 수준의 완료 조건과 검증 계획을 포함한다.
-
-## 3. generator 평가
-### 3.1 plan 준수 여부
-- pass
-- 근거:
-  최신 `docs/generator/plan.md`의 저장 상태 서버 전환, 사용자 API, 프런트 전환 범위와 실제 구현이 일치한다.
-
-### 3.2 구현 범위 통제
-- pass
-- 근거:
-  DB 스키마 변경과 API 계약 변경은 최신 구현 계획과 `docs/generator/execution.md`에 연결돼 있다.
-
-### 3.3 테스트 수행
-- pass
-- 근거:
-  백엔드 `test build` 성공을 재확인했고, 저장 관련 API 테스트가 포함돼 있다.
-
-### 3.4 빌드 및 검증 결과
-- pass
-- 근거:
-  프런트 build가 성공했고, Playwright 브라우저 자동화 10개 시나리오가 Chromium과 모바일 크롬에서 모두 통과했다.
-
-### 3.5 execution 기록 품질
-- pass
-- 근거:
-  `docs/generator/execution.md`는 주요 구현 내용, 승인 게이트 해당 사항, 테스트/빌드 결과, 남은 제한 사항을 기록한다.
-
-## 4. 이슈 정리
+## Blocking Issues / Non-blocking Issues
 ### Blocking Issues
 - 없음
 
-### Non-Blocking Issues
-- formatter 명령과 lint 스크립트가 저장소에 없어 해당 검증은 수행되지 않았다.
-- 브라우저 자동화는 mocked API를 사용하므로 실제 백엔드와 연결된 브라우저 통합 검증은 별도 여지가 있다.
-- 저장 기능은 전역 상태이며 사용자별 저장이 아니다.
-
-## 5. 다음 액션
-- proceed
-
-## 6. 최종 요약
-- 백엔드 테스트/빌드, 프런트 build, Playwright 기반 UI/UX 자동화 검증까지 다시 수행했고 모두 통과했다.
-- 저장 목록 노출, 저장/저장 해제, 오류 표시, 모바일 접근성까지 브라우저 자동화로 확인했다.
-- 남은 항목은 검증 도구 미구성과 mocked API 기반 자동화 범위 같은 비차단 리스크다.
-- 현재 결과는 구현 파트 기준 다음 단계로 진행 가능하다.
+### Non-blocking Issues
+- 외부 RSS를 사용하는 실환경 수동 검증이 없어 실제 공급 흐름 복구를 직접 확인한 근거는 제한적이다.
+- `tier` 메타데이터는 아직 선별 로직 가중치에 연결되지 않았다.
+- formatter와 linter는 저장소 기준으로 아직 미구성이다.
