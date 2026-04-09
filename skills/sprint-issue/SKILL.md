@@ -15,7 +15,8 @@ version: 1.2
 ## 2. 핵심 규칙 (Core Rules)
 - **Atomic Issue:** 하나의 이슈는 하나의 작업(Feature/Fix/Refactor)만 담는다.
 - **Traceable Branch:** 브랜치명은 반드시 `feature/#<이슈번호>-<kebab-case-명칭>` 형식을 따른다.
-- **Base Branch Check:** 새로운 브랜치를 생성하기 전, 반드시 베이스 브랜치(main 또는 develop)로 이동한 상태인지 확인한다.
+- **Base Branch Check:** 새로운 브랜치를 생성하기 전, 반드시 베이스 브랜치(`develop` 우선, 예외 시에만 `main`)로 이동한 상태인지 확인한다.
+- **PR Base Rule:** 사용자가 별도로 지정하지 않으면 PR의 base branch는 반드시 `develop`으로 설정한다.
 
 ## 3. 워크플로우 (Instructions)
 
@@ -33,10 +34,11 @@ version: 1.2
 2. 생성 결과에서 **이슈 번호(#숫자)**를 추출하여 기록한다.
 
 ### Step 4. 브랜치 생성 및 작업 공간 셋업
-1. **베이스 이동**: `git checkout main` (또는 프로젝트 표준 브랜치)
+1. **베이스 이동**: `git checkout develop` (프로젝트 표준 브랜치, 예외 시에만 `main`)
 2. **브랜치 생성**: 이슈 번호를 조합하여 브랜치를 생성하고 이동한다.
    `git checkout -b feature/#<이슈번호>-<kebab-case-description>`
 3. **상태 확인**: `git branch`를 통해 현재 브랜치가 정상적으로 생성/이동되었는지 확인한다.
+4. **PR 생성 시 base 확인**: PR 생성 명령 또는 UI에서 base branch가 `develop`인지 확인한다.
 
 ## 4. 예시 (Examples)
 - **User:** "로그인 기능 이슈 등록하고 브랜치 만들어줘."
@@ -54,7 +56,9 @@ version: 1.2
 1. **결과:** GitHub Issue와 로컬 브랜치가 모두 생성되었는가?
 2. **과정:** 브랜치명에 이슈 번호(#)가 정확히 포함되었는가?
 3. **형식:** 이슈 본문에 완료 조건(AC)이 명시되었는가?
+4. **PR 기준:** 사용자가 별도로 요청하지 않은 한 PR base가 `develop`으로 설정되었는가?
 
 ## 7. 변경 이력 (Changelog)
+- **v1.3**: 기본 베이스 브랜치와 PR base를 `develop` 우선으로 고정
 - **v1.2**: 이슈 생성 후 즉시 연동 브랜치를 생성하는 로직 통합 (`feature/#num-desc` 규칙 적용)
 - 
