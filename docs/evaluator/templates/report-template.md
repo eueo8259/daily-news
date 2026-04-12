@@ -10,12 +10,14 @@
 - Scope Definition:
 - Constraints and Completion Criteria:
 - Verification Plan:
+  - note: 항목별 근거는 짧게 작성
 
 ## Generator Evaluation
 - Plan Compliance:
 - Implementation Scope Control:
 - Execution Record Quality:
 - Verification Execution:
+  - note: blocking issue 외에는 과도하게 세부적이지 않게 작성
 
 ## Code Quality Scores
 ```json
@@ -35,10 +37,12 @@
 ## Verdict
 - Verdict:
 - Reason:
+  - note: reason은 핵심 1~2문장
 
 ## Issue Type
 - Issue Type:
 - Reason:
+  - note: 원인 분류 수준으로만 간단히 작성
 
 ## Blocking Issues / Non-blocking Issues
 ### Blocking Issues

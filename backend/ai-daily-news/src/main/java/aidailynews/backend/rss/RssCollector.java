@@ -1,6 +1,7 @@
 package aidailynews.backend.rss;
 
 import aidailynews.backend.config.RssProperties;
+import aidailynews.backend.config.RssProperties.FeedSource;
 import java.io.StringReader;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
@@ -9,6 +10,8 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import javax.xml.parsers.DocumentBuilderFactory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.w3c.dom.Document;
@@ -20,6 +23,8 @@ import org.xml.sax.InputSource;
 @Component
 public class RssCollector {
 
+    private static final Logger log = LoggerFactory.getLogger(RssCollector.class);
+
     private final RestClient restClient;
     private final RssProperties rssProperties;
 
@@ -30,19 +35,26 @@ public class RssCollector {
 
     public List<RssArticle> collect() {
         List<RssArticle> collectedArticles = new ArrayList<>();
-        for (String feedUrl : rssProperties.feeds()) {
-            if (feedUrl == null || feedUrl.isBlank()) {
+        if (rssProperties.feeds() == null || rssProperties.feeds().isEmpty()) {
+            return collectedArticles;
+        }
+        for (FeedSource feedSource : rssProperties.feeds()) {
+            if (feedSource == null || feedSource.url() == null || feedSource.url().isBlank()) {
                 continue;
             }
-            collectedArticles.addAll(fetchFeed(feedUrl));
+            if (!feedSource.isRss()) {
+                log.debug("Skipping non-RSS source: {}", feedSource.name());
+                continue;
+            }
+            collectedArticles.addAll(fetchFeed(feedSource));
         }
         return collectedArticles;
     }
 
-    private List<RssArticle> fetchFeed(String feedUrl) {
+    private List<RssArticle> fetchFeed(FeedSource feedSource) {
         try {
             String xml = restClient.get()
-                    .uri(feedUrl)
+                    .uri(feedSource.url())
                     .retrieve()
                     .body(String.class);
 
@@ -50,9 +62,15 @@ public class RssCollector {
                 return List.of();
             }
 
+             String normalizedXml = normalizeXml(xml);
+             if (normalizedXml == null || normalizedXml.isBlank()) {
+                 log.warn("Skipping empty or invalid XML payload from {} ({})", feedSource.name(), feedSource.url());
+                 return List.of();
+             }
+
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
-            Document document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+            Document document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(normalizedXml)));
             document.getDocumentElement().normalize();
 
             if ("feed".equalsIgnoreCase(document.getDocumentElement().getLocalName())
@@ -61,8 +79,18 @@ public class RssCollector {
             }
             return parseRssItems(document);
         } catch (Exception exception) {
+            log.warn("Failed to collect feed from {} ({})", feedSource.name(), feedSource.url(), exception);
             return List.of();
         }
+    }
+
+    private String normalizeXml(String xml) {
+        String trimmed = xml.stripLeading();
+        int startIndex = trimmed.indexOf('<');
+        if (startIndex < 0) {
+            return null;
+        }
+        return trimmed.substring(startIndex);
     }
 
     private List<RssArticle> parseRssItems(Document document) {

@@ -1,11 +1,16 @@
 package aidailynews.backend.api;
 
+import static org.springframework.http.HttpStatus.NOT_FOUND;
+
 import aidailynews.backend.article.Article;
 import aidailynews.backend.article.ArticleRepository;
+import aidailynews.backend.config.DigestProperties;
 import java.net.URI;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.time.ZoneId;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,7 +20,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 @CrossOrigin(origins = {
         "http://localhost:5173",
@@ -26,14 +30,21 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 public class ArticleController {
 
     private final ArticleRepository articleRepository;
+    private final DigestProperties digestProperties;
 
-    public ArticleController(ArticleRepository articleRepository) {
+    public ArticleController(ArticleRepository articleRepository, DigestProperties digestProperties) {
         this.articleRepository = articleRepository;
+        this.digestProperties = digestProperties;
     }
 
     @GetMapping
-    public List<ArticleCardResponse> listSelectedArticles() {
-        return articleRepository.findTop12ByIsSelectedTrueOrderByPublishedAtDescCollectedAtDesc().stream()
+    public List<ArticleCardResponse> listArticles() {
+        ZoneId zoneId = ZoneId.of(digestProperties.zone());
+        LocalDate yesterday = LocalDate.now(zoneId).minusDays(1);
+
+        return articleRepository.findAllByOrderByPublishedAtDescCollectedAtDesc().stream()
+                .filter(article -> article.getPublishedAt() != null)
+                .filter(article -> article.getPublishedAt().atZoneSameInstant(zoneId).toLocalDate().isEqual(yesterday))
                 .map(ArticleCardResponse::from)
                 .toList();
     }

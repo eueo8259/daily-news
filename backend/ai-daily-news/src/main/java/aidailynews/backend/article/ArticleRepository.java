@@ -10,7 +10,7 @@ public interface ArticleRepository extends JpaRepository<Article, Long> {
 
     Optional<Article> findByUrl(String url);
 
-    List<Article> findTop12ByIsSelectedTrueOrderByPublishedAtDescCollectedAtDesc();
+    List<Article> findAllByOrderByPublishedAtDescCollectedAtDesc();
 
     List<Article> findByIsSavedTrueOrderByPublishedAtDescCollectedAtDesc();
 }

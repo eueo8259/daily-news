@@ -18,10 +18,38 @@ spring:
 app:
   rss:
     feeds:
-      - https://openai.com/news/rss.xml
-      - https://github.blog/feed/
-      - https://huggingface.co/blog/feed.xml
-      - https://blog.google/technology/ai/rss/
+      - name: OpenAI News
+        url: https://openai.com/news/rss.xml
+        type: RSS
+        tier: OFFICIAL
+      - name: GitHub Blog
+        url: https://github.blog/feed/
+        type: RSS
+        tier: OFFICIAL
+      - name: Hugging Face Blog
+        url: https://huggingface.co/blog/feed.xml
+        type: RSS
+        tier: OFFICIAL
+      - name: Google AI Blog
+        url: https://blog.google/technology/ai/
+        type: HTML
+        tier: OFFICIAL
+      - name: Anthropic News
+        url: https://www.anthropic.com/news
+        type: HTML
+        tier: OFFICIAL
+      - name: Simon Willison Weblog
+        url: https://simonwillison.net/atom/everything/
+        type: RSS
+        tier: EDUCATIONAL
+      - name: Latent Space
+        url: https://www.latent.space/feed
+        type: RSS
+        tier: EDUCATIONAL
+      - name: OpenAI Research Index
+        url: https://openai.com/research/
+        type: HTML
+        tier: OFFICIAL
   discord:
     webhook-url: https://discord.com/api/webhooks/replace-me
   digest:

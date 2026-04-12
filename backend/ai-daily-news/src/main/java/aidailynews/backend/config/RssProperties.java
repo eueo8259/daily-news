@@ -5,6 +5,27 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app.rss")
 public record RssProperties(
-        List<String> feeds
+        List<FeedSource> feeds
 ) {
+    public enum FeedType {
+        RSS,
+        HTML
+    }
+
+    public enum FeedTier {
+        OFFICIAL,
+        EDUCATIONAL,
+        NEWS
+    }
+
+    public record FeedSource(
+            String name,
+            String url,
+            FeedType type,
+            FeedTier tier
+    ) {
+        public boolean isRss() {
+            return type == FeedType.RSS;
+        }
+    }
 }

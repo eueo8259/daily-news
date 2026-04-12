@@ -1,51 +1,28 @@
 # Implementation Research
 
-## 1. 작업 맥락 요약
-- 플래너 문서는 첫 버전을 `선별된 AI 아티클 목록`, `저장 기능`, `저장 목록 확인 기능`이 있는 최소형 서비스로 정의한다.
-- evaluator 기준으로 문제가 된 부분은 로컬 저장소 기반 저장, 플래너 문서에 없는 임의 축소, 검증 누락 가능성이었다.
+## 1. 현재 병목
+- 지금 가장 큰 문제는 "어제 기사만 고르기"보다 "수집 입력 자체가 안정적이지 않다"는 점이다.
+- 실제 실행에서 일부 피드는 정상 수집되지만, 일부 피드는 RSS URL이 깨졌거나 XML 형식이 불안정하다.
+- 대표적으로 Google AI Blog, Anthropic News, OpenAI Research Index가 현재 RSS 수집 경로에서 실패한다.
 
-## 2. 관련 진입점
-- 백엔드 사용자 진입점은 `backend/ai-daily-news/src/main/java/aidailynews/backend/api/ArticleController.java`다.
-- 기존 선별 파이프라인 진입점은 `backend/ai-daily-news/src/main/java/aidailynews/backend/api/DigestController.java`와 `DailyDigestService`다.
-- 프런트 사용자 진입점은 `frontend/src/App.tsx`다.
+## 2. 왜 막히는가
+- 수집기는 한 피드라도 실패하면 전체는 계속 진행하지만, 깨진 피드가 계속 경고를 만들고 실제 수집 신뢰도를 떨어뜨린다.
+- Anthropic과 OpenAI Research Index는 현재 설정된 RSS URL이 404를 반환한다.
+- Google AI Blog는 현재 설정된 RSS 경로에서 XML 파싱 오류를 만든다.
 
-## 3. 관련 코드 구조
-- `DailyDigestService`는 RSS 수집 후 AI 관련 기사에 `isAiRelated`, `isSelected`를 부여한다.
-- `Article` 엔티티는 기존 선별 상태에 더해 저장 상태를 표현하는 `isSaved`를 가진다.
-- `ArticleRepository`는 선별 목록 조회와 저장 목록 조회 메서드를 제공한다.
-- `ArticleController`는 선별 목록 조회, 저장 목록 조회, 저장/저장 해제 API를 제공한다.
-- 프런트 `App.tsx`는 백엔드 API를 호출해 선별 목록과 저장 목록을 렌더링한다.
+## 3. 지금 단계에서 필요한 방향
+- 날짜 필터링은 잠시 옆으로 두고, 먼저 "정상 RSS만 안정적으로 모은다"에 집중해야 한다.
+- RSS로 안정적으로 가져올 수 없는 소스는 당장 RSS 수집 대상에서 빼기보다 HTML 확장 포인트로 분리하는 편이 안전하다.
+- 즉 수집 계층을 아래처럼 나누는 것이 맞다.
+  - RSS로 안정 수집 가능한 소스
+  - HTML 수집기로 나중에 붙일 소스
 
-## 4. 수정 지점
-- `backend/ai-daily-news/src/main/java/aidailynews/backend/article/Article.java`
-  저장 기능을 서비스 상태로 반영하기 위한 필드 추가
-- `backend/ai-daily-news/src/main/java/aidailynews/backend/article/ArticleRepository.java`
-  선별 목록과 저장 목록 조회 메서드 추가
-- `backend/ai-daily-news/src/main/java/aidailynews/backend/api/ArticleController.java`
-  목록 조회와 저장 상태 변경 API 구현
-- `backend/ai-daily-news/src/test/java/aidailynews/backend/api/ArticleControllerTest.java`
-  조회와 저장 API 검증
-- `frontend/src/App.tsx`
-  서버 상태 기준 저장 흐름 반영
-- `frontend/src/styles.css`
-  선별 목록과 저장 목록 UI 유지
+## 4. 이번 수정 방향
+- `application.yml`의 피드 정의를 실제 안정성 기준으로 재정렬한다.
+- 현재 깨진 Google AI Blog, Anthropic News, OpenAI Research Index는 `HTML` 타입으로 내려서 RSS 수집기에서 제외한다.
+- 수집기 테스트에는 malformed XML 피드가 섞여 있어도 다른 피드는 계속 수집된다는 케이스를 추가한다.
 
-## 5. 영향 범위
-- `Article` 필드 추가로 SQLite 스키마 업데이트가 발생한다.
-- 저장 상태는 서버 기준이 되므로 브라우저/기기별 로컬 편차 문제는 줄어든다.
-- 백엔드 테스트와 빌드로 저장 API 회귀를 확인할 수 있다.
-- 프런트 빌드는 여전히 Node/npm 경로가 확보되어야 한다.
-
-## 6. 구현 시 주의사항
-- 플래너 문서에 사용자별 저장 요구는 없으므로 이번 구현은 전역 저장 상태 기준이다.
-- `출처`, `주제`, `난이도`는 여전히 응답 계층 파생이므로 기획 확정 전까지는 제한 사항으로 기록해야 한다.
-- 선별 목록은 기존 파이프라인의 `isSelected`를 사용자 노출 기준으로 사용한다.
-- 검증은 백엔드까지 완료했고, 프런트 검증 불가 사유는 명시적으로 남겨야 한다.
-
-## 7. 불확실한 부분
-- 저장 상태가 전역 상태인지 사용자별 상태인지 플래너 문서만으로는 확정되지 않는다.
-- `주제`, `난이도 또는 대상 수준`의 분류 기준은 별도 기획 정책이 없다.
-- `isSelected`를 실제 운영자 선별 결과로 볼지 자동 파이프라인 산출물로 볼지 후속 판단이 필요하다.
-
-## 8. 결론
-- 이번 리팩터링은 저장 기능을 백엔드 상태로 옮겨 evaluator가 지적한 핵심 이슈를 해소하고, 남은 불확실성은 limitation으로 분리하는 방향으로 정리한다.
+## 5. 기대 효과
+- `POST /api/digest/run`이 깨진 특정 소스 때문에 흔들리지 않는다.
+- 정상 RSS 소스만으로도 최소 수집 파이프라인은 안정적으로 유지된다.
+- 이후 Google, Anthropic은 별도 HTML 수집기로 확장할 수 있다.
