@@ -42,7 +42,7 @@ function setupApiRoutes() {
           articles.map((article) => ({
             ...article,
             saved: savedIds.has(article.id),
-          }))
+          })),
         ),
       });
     });
@@ -54,7 +54,7 @@ function setupApiRoutes() {
         body: JSON.stringify(
           articles
             .filter((article) => savedIds.has(article.id))
-            .map((article) => ({ ...article, saved: true }))
+            .map((article) => ({ ...article, saved: true })),
         ),
       });
     });
@@ -91,28 +91,27 @@ function setupApiRoutes() {
   };
 }
 
-test("shows curated and saved lists on first load", async ({ page }) => {
+test("shows article and saved sections on first load", async ({ page }) => {
   await setupApiRoutes()({ page });
 
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "선별된 아티클" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "저장 목록" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Collected articles for today." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest articles" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Saved" })).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Getting started with GPT agent workflows" })
+    page.getByRole("heading", { name: "Getting started with GPT agent workflows" }),
   ).toBeVisible();
-  await expect(
-    page.locator(".saved-list").getByText("Advanced reasoning benchmark")
-  ).toBeVisible();
+  await expect(page.locator(".saved-list").getByText("Advanced reasoning benchmark")).toBeVisible();
 });
 
 test("adds an article to the saved list when save is clicked", async ({ page }) => {
   await setupApiRoutes()({ page });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "저장하기" }).first().click();
+  await page.getByRole("button", { name: "Save" }).first().click();
 
-  await expect(page.getByRole("button", { name: "저장됨" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Saved" }).first()).toBeVisible();
   await expect(page.locator(".saved-list")).toContainText("Getting started with GPT agent workflows");
 });
 
@@ -120,11 +119,9 @@ test("removes a saved article from the saved list", async ({ page }) => {
   await setupApiRoutes()({ page });
 
   await page.goto("/");
-  await page.locator(".saved-list").getByRole("button", { name: "제거" }).first().click();
+  await page.locator(".saved-list").getByRole("button", { name: "Remove" }).first().click();
 
-  await expect(
-    page.getByText("저장한 아티클이 아직 없습니다. 오른쪽 목록에서 필요한 글을 담아보세요.")
-  ).toBeVisible();
+  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
 });
 
 test("shows an error message when article loading fails", async ({ page }) => {
@@ -146,15 +143,38 @@ test("shows an error message when article loading fails", async ({ page }) => {
 
   await page.goto("/");
 
-  await expect(page.getByText("Failed to load curated articles: 500")).toBeVisible();
+  await expect(page.getByText("Failed to load articles: 500")).toBeVisible();
 });
 
-test("keeps both panels reachable on mobile width", async ({ page }) => {
+test("shows empty states when no articles or saved items exist", async ({ page }) => {
+  await page.route("**/api/articles", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    });
+  });
+
+  await page.route("**/api/articles/saved", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    });
+  });
+
+  await page.goto("/");
+
+  await expect(page.getByText("No articles yet.")).toBeVisible();
+  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+});
+
+test("keeps the saved panel reachable on mobile width", async ({ page }) => {
   await setupApiRoutes()({ page });
 
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "선별된 아티클" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "저장 목록" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest articles" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Saved" })).toBeVisible();
   await expect(page.locator(".saved-panel")).toBeVisible();
 });

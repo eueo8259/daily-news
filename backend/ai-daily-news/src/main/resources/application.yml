@@ -31,12 +31,12 @@ app:
         type: RSS
         tier: OFFICIAL
       - name: Google AI Blog
-        url: https://blog.google/technology/ai/rss/
-        type: RSS
+        url: https://blog.google/technology/ai/
+        type: HTML
         tier: OFFICIAL
       - name: Anthropic News
-        url: https://www.anthropic.com/news/rss.xml
-        type: RSS
+        url: https://www.anthropic.com/news
+        type: HTML
         tier: OFFICIAL
       - name: Simon Willison Weblog
         url: https://simonwillison.net/atom/everything/
@@ -47,13 +47,9 @@ app:
         type: RSS
         tier: EDUCATIONAL
       - name: OpenAI Research Index
-        url: https://openai.com/research/index/rss.xml
-        type: RSS
-        tier: OFFICIAL
-      - name: Example HTML Expansion Point
-        url: https://example.com/ai-updates
+        url: https://openai.com/research/
         type: HTML
-        tier: NEWS
+        tier: OFFICIAL
   discord:
     webhook-url: https://discord.com/api/webhooks/replace-me
   digest:

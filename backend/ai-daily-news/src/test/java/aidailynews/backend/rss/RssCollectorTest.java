@@ -84,4 +84,84 @@ class RssCollectorTest {
         assertThat(articles.get(0).url()).isEqualTo("https://example.com/claude-release");
         server.verify();
     }
+
+    @Test
+    void continuesWhenOneFeedReturnsMalformedXml() {
+        RestClient.Builder restClientBuilder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        server.expect(requestTo("https://example.com/malformed.xml"))
+                .andRespond(withSuccess("""
+                        <rss version="2.0">
+                          <channel>
+                            <item>
+                              <title>Broken payload</title>
+                              <link>https://example.com/broken</link>
+                              <description>broken</description>
+                              <pubDate>Wed, 09 Apr 2025 09:00:00 GMT</pubDate>
+                            </item
+                          </channel>
+                        </rss>
+                        """, MediaType.APPLICATION_XML));
+        server.expect(requestTo("https://example.com/healthy.xml"))
+                .andRespond(withSuccess("""
+                        <rss version="2.0">
+                          <channel>
+                            <item>
+                              <title>Healthy payload</title>
+                              <link>https://example.com/healthy</link>
+                              <description>healthy</description>
+                              <pubDate>Wed, 09 Apr 2025 09:00:00 GMT</pubDate>
+                            </item>
+                          </channel>
+                        </rss>
+                        """, MediaType.APPLICATION_XML));
+
+        RssCollector collector = new RssCollector(
+                restClientBuilder.build(),
+                new RssProperties(List.of(
+                        new FeedSource("Malformed Feed", "https://example.com/malformed.xml", FeedType.RSS, FeedTier.NEWS),
+                        new FeedSource("Healthy Feed", "https://example.com/healthy.xml", FeedType.RSS, FeedTier.OFFICIAL)
+                ))
+        );
+
+        List<RssArticle> articles = collector.collect();
+
+        assertThat(articles).hasSize(1);
+        assertThat(articles.get(0).title()).isEqualTo("Healthy payload");
+        server.verify();
+    }
+
+    @Test
+    void toleratesLeadingCharactersBeforeXmlRoot() {
+        RestClient.Builder restClientBuilder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(restClientBuilder).build();
+        server.expect(requestTo("https://example.com/noisy.xml"))
+                .andRespond(withSuccess("""
+                        
+                        \uFEFF<?xml version="1.0" encoding="UTF-8"?>
+                        <rss version="2.0">
+                          <channel>
+                            <item>
+                              <title>Yesterday in AI tooling</title>
+                              <link>https://example.com/yesterday-tooling</link>
+                              <description>Tooling update</description>
+                              <pubDate>Wed, 09 Apr 2025 09:00:00 GMT</pubDate>
+                            </item>
+                          </channel>
+                        </rss>
+                        """, MediaType.APPLICATION_XML));
+
+        RssCollector collector = new RssCollector(
+                restClientBuilder.build(),
+                new RssProperties(List.of(
+                        new FeedSource("Noisy Feed", "https://example.com/noisy.xml", FeedType.RSS, FeedTier.OFFICIAL)
+                ))
+        );
+
+        List<RssArticle> articles = collector.collect();
+
+        assertThat(articles).hasSize(1);
+        assertThat(articles.get(0).title()).isEqualTo("Yesterday in AI tooling");
+        server.verify();
+    }
 }

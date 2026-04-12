@@ -5,10 +5,13 @@ import aidailynews.backend.article.ArticleKeywordFilter;
 import aidailynews.backend.article.ArticleLlmFilter;
 import aidailynews.backend.article.ArticleRepository;
 import aidailynews.backend.article.ArticleSelectionService;
+import aidailynews.backend.config.DigestProperties;
 import aidailynews.backend.discord.DiscordNotifier;
 import aidailynews.backend.rss.RssArticle;
 import aidailynews.backend.rss.RssCollector;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -16,12 +19,15 @@ import org.springframework.stereotype.Service;
 @Service
 public class DailyDigestService {
 
+    private static final int MAX_SUMMARY_LENGTH = 3900;
+
     private final RssCollector rssCollector;
     private final ArticleRepository articleRepository;
     private final ArticleKeywordFilter articleKeywordFilter;
     private final ArticleLlmFilter articleLlmFilter;
     private final ArticleSelectionService articleSelectionService;
     private final DiscordNotifier discordNotifier;
+    private final DigestProperties digestProperties;
 
     public DailyDigestService(
             RssCollector rssCollector,
@@ -29,7 +35,8 @@ public class DailyDigestService {
             ArticleKeywordFilter articleKeywordFilter,
             ArticleLlmFilter articleLlmFilter,
             ArticleSelectionService articleSelectionService,
-            DiscordNotifier discordNotifier
+            DiscordNotifier discordNotifier,
+            DigestProperties digestProperties
     ) {
         this.rssCollector = rssCollector;
         this.articleRepository = articleRepository;
@@ -37,10 +44,11 @@ public class DailyDigestService {
         this.articleLlmFilter = articleLlmFilter;
         this.articleSelectionService = articleSelectionService;
         this.discordNotifier = discordNotifier;
+        this.digestProperties = digestProperties;
     }
 
     public DigestRunResult run() {
-        List<RssArticle> collectedArticles = rssCollector.collect();
+        List<RssArticle> collectedArticles = filterArticlesPublishedYesterday(rssCollector.collect());
         List<Article> savedArticles = saveNewArticles(collectedArticles);
         List<Article> filteredArticles = filterArticles(savedArticles);
         List<Article> selectedArticles = markSelected(filteredArticles);
@@ -53,6 +61,16 @@ public class DailyDigestService {
                 selectedArticles.size(),
                 discordSent
         );
+    }
+
+    private List<RssArticle> filterArticlesPublishedYesterday(List<RssArticle> collectedArticles) {
+        ZoneId zoneId = ZoneId.of(digestProperties.zone());
+        LocalDate yesterday = LocalDate.now(zoneId).minusDays(1);
+
+        return collectedArticles.stream()
+                .filter(article -> article.publishedAt() != null)
+                .filter(article -> article.publishedAt().atZoneSameInstant(zoneId).toLocalDate().isEqual(yesterday))
+                .toList();
     }
 
     private List<Article> saveNewArticles(List<RssArticle> collectedArticles) {
@@ -68,9 +86,9 @@ public class DailyDigestService {
             }
 
             newArticles.add(new Article(
-                    rssArticle.title(),
+                    sanitizeTitle(rssArticle.title()),
                     rssArticle.url().trim(),
-                    rssArticle.summary(),
+                    sanitizeSummary(rssArticle.summary()),
                     rssArticle.publishedAt(),
                     collectedAt
             ));
@@ -101,5 +119,29 @@ public class DailyDigestService {
         }
         articleRepository.saveAll(selectedArticles);
         return selectedArticles;
+    }
+
+    private String sanitizeTitle(String title) {
+        if (title == null || title.isBlank()) {
+            return "Untitled";
+        }
+        return title.trim();
+    }
+
+    private String sanitizeSummary(String summary) {
+        if (summary == null || summary.isBlank()) {
+            return null;
+        }
+
+        String normalized = summary
+                .replaceAll("<[^>]+>", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+
+        if (normalized.length() <= MAX_SUMMARY_LENGTH) {
+            return normalized;
+        }
+
+        return normalized.substring(0, MAX_SUMMARY_LENGTH);
     }
 }

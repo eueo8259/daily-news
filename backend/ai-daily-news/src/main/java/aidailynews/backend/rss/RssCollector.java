@@ -62,9 +62,15 @@ public class RssCollector {
                 return List.of();
             }
 
+             String normalizedXml = normalizeXml(xml);
+             if (normalizedXml == null || normalizedXml.isBlank()) {
+                 log.warn("Skipping empty or invalid XML payload from {} ({})", feedSource.name(), feedSource.url());
+                 return List.of();
+             }
+
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setNamespaceAware(true);
-            Document document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
+            Document document = factory.newDocumentBuilder().parse(new InputSource(new StringReader(normalizedXml)));
             document.getDocumentElement().normalize();
 
             if ("feed".equalsIgnoreCase(document.getDocumentElement().getLocalName())
@@ -76,6 +82,15 @@ public class RssCollector {
             log.warn("Failed to collect feed from {} ({})", feedSource.name(), feedSource.url(), exception);
             return List.of();
         }
+    }
+
+    private String normalizeXml(String xml) {
+        String trimmed = xml.stripLeading();
+        int startIndex = trimmed.indexOf('<');
+        if (startIndex < 0) {
+            return null;
+        }
+        return trimmed.substring(startIndex);
     }
 
     private List<RssArticle> parseRssItems(Document document) {

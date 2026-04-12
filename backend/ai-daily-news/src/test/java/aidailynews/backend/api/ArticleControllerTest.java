@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import aidailynews.backend.article.Article;
 import aidailynews.backend.article.ArticleRepository;
+import aidailynews.backend.config.DigestProperties;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -27,18 +28,22 @@ class ArticleControllerTest {
     @MockBean
     private ArticleRepository articleRepository;
 
+    @MockBean
+    private DigestProperties digestProperties;
+
     @Test
-    void returnsSelectedArticleCardsWithDerivedFields() throws Exception {
+    void returnsCollectedArticleCardsWithDerivedFields() throws Exception {
+        when(digestProperties.zone()).thenReturn("Asia/Seoul");
+
         Article article = new Article(
                 "Getting started with GPT agent workflows",
                 "https://openai.com/blog/agents-guide",
                 "<p>Introduction to agent workflows for developers.</p>",
-                OffsetDateTime.parse("2026-04-09T10:15:30+09:00"),
+                OffsetDateTime.now().minusDays(1),
                 OffsetDateTime.parse("2026-04-09T11:00:00+09:00")
         );
-        article.markSelected(true);
 
-        when(articleRepository.findTop12ByIsSelectedTrueOrderByPublishedAtDescCollectedAtDesc())
+        when(articleRepository.findAllByOrderByPublishedAtDescCollectedAtDesc())
                 .thenReturn(List.of(article));
 
         mockMvc.perform(get("/api/articles"))
@@ -54,6 +59,8 @@ class ArticleControllerTest {
 
     @Test
     void returnsSavedArticles() throws Exception {
+        when(digestProperties.zone()).thenReturn("Asia/Seoul");
+
         Article article = new Article(
                 "API integration guide",
                 "https://openai.com/blog/api-guide",
@@ -75,6 +82,8 @@ class ArticleControllerTest {
 
     @Test
     void savesArticleOnRequest() throws Exception {
+        when(digestProperties.zone()).thenReturn("Asia/Seoul");
+
         Article article = new Article(
                 "Advanced reasoning benchmark",
                 "https://example.com/reasoning",
@@ -94,6 +103,8 @@ class ArticleControllerTest {
 
     @Test
     void unsavesArticleOnRequest() throws Exception {
+        when(digestProperties.zone()).thenReturn("Asia/Seoul");
+
         Article article = new Article(
                 "Developer workflow",
                 "https://example.com/workflow",
@@ -109,5 +120,33 @@ class ArticleControllerTest {
         mockMvc.perform(delete("/api/articles/1/save"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.saved").value(false));
+    }
+
+    @Test
+    void excludesArticlesOutsideYesterdayWindow() throws Exception {
+        when(digestProperties.zone()).thenReturn("Asia/Seoul");
+
+        Article yesterdayArticle = new Article(
+                "Yesterday article",
+                "https://example.com/yesterday",
+                "Visible article",
+                OffsetDateTime.now().minusDays(1),
+                OffsetDateTime.now()
+        );
+        Article todayArticle = new Article(
+                "Today article",
+                "https://example.com/today",
+                "Hidden article",
+                OffsetDateTime.now(),
+                OffsetDateTime.now()
+        );
+
+        when(articleRepository.findAllByOrderByPublishedAtDescCollectedAtDesc())
+                .thenReturn(List.of(todayArticle, yesterdayArticle));
+
+        mockMvc.perform(get("/api/articles"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].title").value("Yesterday article"));
     }
 }
