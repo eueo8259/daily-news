@@ -2,82 +2,84 @@
 
 ## Summary
 - Evaluation target:
-  - curated article screen, save flow, and browser-facing verification stability
+  - official-source article collection and the documented local run path
 - Overall assessment:
-  - runtime behavior is working
-  - browser verification is fully green
-  - the current UI is materially better balanced than before, but a strict review still leaves the visual quality just short of pass level
+  - collector-side tests pass
+  - local runtime verification did not complete
+  - the current result is not ready for pass because the promised run path is not yet proven
 - Evidence basis:
-  - frontend build
-  - mocked E2E rerun
-  - real-backend smoke rerun
+  - backend test rerun
+  - `run-local-app` skill path
+  - Docker/MySQL startup attempt
+  - backend runtime reachability check
 
 ## Planner Evaluation
 - Requirement alignment:
   - `pass`
-  - Score: `4.8`
-  - Basis: the intended reading and save flow are reflected in the delivered screen.
+  - Score: `4.4`
+  - Basis: the intent to narrow sources and verify them locally is clear.
 - Scope definition:
   - `pass`
-  - Score: `4.7`
-  - Basis: the work remains focused on the article experience and its checks.
+  - Score: `4.3`
+  - Basis: the work is centered on collection sources and local verification.
 - Constraints and completion criteria:
-  - `pass`
-  - Score: `4.8`
-  - Basis: runtime, UI, and verification goals are all represented in the final result.
+  - `revise`
+  - Score: `3.6`
+  - Basis: the local runtime success condition is not yet evidenced.
 - Verification plan:
-  - `pass`
-  - Score: `4.9`
-  - Basis: the plan reproduces cleanly in the latest run.
+  - `revise`
+  - Score: `3.5`
+  - Basis: the documented path exists, but the latest run did not reach a working endpoint.
 
 ## Generator Evaluation
 - Plan compliance:
   - `pass`
-  - Score: `4.8`
-  - Basis: the implementation follows the current generator direction closely.
+  - Score: `4.1`
+  - Basis: source filtering moved in the requested direction.
 - Implementation scope control:
   - `pass`
-  - Score: `4.7`
-  - Basis: the work stays focused on presentation and runtime validation.
+  - Score: `4.2`
+  - Basis: the code changes stay close to the collection problem.
 - Execution record quality:
-  - `pass`
-  - Score: `4.8`
-  - Basis: the execution record matches the latest passing verification.
+  - `revise`
+  - Score: `3.4`
+  - Basis: there is still no end-to-end runtime proof for the local path.
 - Verification execution:
-  - `pass`
-  - Score: `4.9`
-  - Basis: build, mocked browser tests, and real-backend smoke all passed.
+  - `revise`
+  - Score: `3.2`
+  - Basis: tests passed, but the real local run did not complete.
 
 ## Code Quality Scores
 ```json
 {
-  "design_quality": 3.9,
+  "design_quality": 4.0,
   "originality": 4.0,
-  "completeness": 4.7,
-  "functionality": 4.8,
-  "readability": 4.6,
-  "maintainability": 4.5,
-  "reliability": 4.8,
-  "testability": 4.9,
-  "total_score": 4.5
+  "completeness": 3.6,
+  "functionality": 3.3,
+  "readability": 4.3,
+  "maintainability": 4.2,
+  "reliability": 3.2,
+  "testability": 4.1,
+  "total_score": 3.8
 }
 ```
 
 ## Verdict
 - Verdict: `revise`
 - Reason:
-  - The product passes verification, but the interface still falls just short of the stricter all-scores-4.0 rule.
+  - Unit-level verification is green, but the local runtime path still does not prove actual collection and serving behavior.
 
 ## Issue Type
 - Issue Type: `generator_issue`
 - Reason:
-  - The remaining gap is the quality of the delivered UI, especially proportion, hierarchy, and overall finish.
+  - the gap is in delivered runtime validation and execution proof.
 
-## Issues
-### Blocking
-- None
+## Blocking Issues / Non-blocking Issues
+### Blocking Issues
+- `run-local-app` 경로가 현재 환경에서 끝까지 성공하지 않는다.
+- `docker compose up -d mysql` 전제가 무너지면 `bootRun`과 실수집 검증도 이어서 증명되지 않는다.
+- 실제 `digest/run -> /api/articles` 결과가 남아 있지 않다.
 
-### Non-blocking
-- `design_quality` is below 4.0 because the new structure is improved, but the overall finish still feels slightly transitional under a strict review.
-- `originality` has reached 4.0, but the rest of the UI still needs a final level of polish to make the product feel fully resolved.
-- Formatter and linter are still absent from the verification path.
+### Non-blocking Issues
+- 현재 source 설정은 “official site pages”에는 가깝지만 “official docs only” 해석과는 차이가 남아 있을 수 있다.
+- formatter와 linter는 여전히 검증 경로에 없다.

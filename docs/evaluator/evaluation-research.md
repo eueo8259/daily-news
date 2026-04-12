@@ -5,39 +5,63 @@
   - `docs/generator/research.md`
   - `docs/generator/plan.md`
   - `docs/generator/execution.md`
-- Code reviewed:
-  - `frontend/src/App.tsx`
-  - `frontend/src/styles.css`
-  - `frontend/playwright.config.ts`
-  - `frontend/tests/e2e/app.spec.ts`
-  - `frontend/tests/e2e/app.real.spec.ts`
-- Verification rerun on April 9, 2026:
-  - `npm.cmd run build`
-  - `npm.cmd run test:e2e`
-  - `npm.cmd run test:e2e:real`
+- Related runtime guidance:
+  - `skills/run-local-app/SKILL.md`
+  - `docs/verification.md`
+- Code changes reviewed:
+  - `backend/ai-daily-news/src/main/resources/application.yml`
+  - `backend/ai-daily-news/src/main/java/aidailynews/backend/rss/RssCollector.java`
+  - `backend/ai-daily-news/src/main/java/aidailynews/backend/rss/OfficialHtmlCollector.java`
+  - `backend/ai-daily-news/src/test/java/aidailynews/backend/rss/RssCollectorTest.java`
+- Verification results reviewed:
+  - `.\gradlew.bat test`
+  - `docker compose up -d mysql`
+  - backend `bootRun`
+  - `http://127.0.0.1:8080/api/articles`
+- Build results reviewed:
+  - backend test scope only
 
-## Evidence Summary
-- Functionality:
-  - integrated article loading and save flow work in the latest run
-  - mocked and real-backend verification are both green
-- Design / UX:
-  - the new editorial board direction is more distinctive than the previous conservative revision
-  - the masthead, issue line, serif hierarchy, paper palette, and stat treatment create more identity
-  - the current composition is more balanced than the earlier left-heavy version
-  - under a strict review, the screen now reads as strong and coherent, but still a touch short of fully finished
-- Code quality:
-  - interaction logic remains straightforward
-  - verification is aligned with the current UI and server configuration
+## Requirement Alignment
+- Stated requirements:
+  - narrow collection to OpenAI and Anthropic official sources
+  - verify local collection through the documented run path
+- Scope alignment:
+  - source filtering moved toward official-domain collection
+- Constraint alignment:
+  - the local run path did not complete end to end
 
-## Assessment Notes
-- The previous verification instability remains resolved.
-- The current revision improves distinctiveness and balance, but the execution is still just short of a strict pass on design quality.
-- Under the stricter rule, the design does not clear the 4.0 threshold.
+## Planner vs Generator Gaps
+- Planner commitments:
+  - local execution should be reproducible through the repository guidance
+- Generator output summary:
+  - collector logic and tests were updated, but runtime proof is still missing
+- Missing items:
+  - successful `docker compose -> bootRun -> digest/run -> articles` evidence
+- Conflicting items:
+  - current source URLs read closer to official news/research pages than a strict “official docs only” interpretation
+
+## Verification Evidence
+- Test evidence:
+  - `.\gradlew.bat test` passed
+- Build evidence:
+  - no unit-level breakage was found in backend test scope
+- Missing verification:
+  - Docker-based MySQL did not start because the Docker engine was unavailable
+  - backend runtime did not become reachable on `8080`
+
+## Code Quality Evidence
+- Web design evidence:
+  - not a focus area in this evaluation
+- Code quality evidence:
+  - official-domain filtering and HTML collection paths are covered in tests
+  - feed-level failure isolation remains in place
+- Score justification:
+  - implementation direction is reasonable, but the local verification path is not yet proven
 
 ## Open Issues
-- Blocking:
-  - none confirmed in the current run
-- Non-blocking:
-  - `design_quality` remains below 4.0
-  - `originality` remains below 4.0
+- Blocking candidates:
+  - `run-local-app` path does not currently succeed end to end
+  - no live evidence that digest collection actually stores and serves the intended source set
+- Non-blocking candidates:
+  - wording mismatch between “official site sources” and “official docs only” may still need cleanup
   - formatter and linter are still not defined

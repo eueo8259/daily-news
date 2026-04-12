@@ -1,33 +1,18 @@
-# Implementation Plan
+# Generator Plan
 
-## 1. 목표
-- 이번 단계 목표는 날짜 필터링이 아니라 수집 파이프라인 안정화다.
-- 기준은 "깨진 소스가 있어도 정상 소스는 계속 수집되고 저장된다"이다.
+## Objective
+Refactor the app from `collect -> store -> filter -> select -> display` to `collect -> respond -> display`.
 
-## 2. 작업 범위
-- RSS 소스 설정 정리
-- 수집기 장애 허용 테스트 보강
-- 실제 수집 실행 재검증
+## Implementation Steps
+1. Remove database-backed article storage.
+2. Remove filter, selection, Discord, and scheduler flows.
+3. Add a service that returns normalized official documents directly from the collector.
+4. Keep `GET /api/articles` as the single backend entry point.
+5. Simplify the frontend to render the full official document list.
+6. Re-run backend test/build and frontend build/e2e checks.
 
-## 3. 구현 단계
-1. 피드 설정 재정리
-   - 현재 RSS로 실패하는 소스를 `HTML` 타입으로 이동한다.
-   - 안정적으로 응답하는 RSS 소스만 RSS 수집기에 남긴다.
-
-2. 수집기 테스트 보강
-   - malformed XML 응답이 있어도 다른 피드는 수집되는지 확인한다.
-   - 비-RSS 소스는 현재 단계에서 건너뛰는 동작을 유지한다.
-
-3. 실제 실행 확인
-   - `POST /api/digest/run`으로 수집을 다시 실행한다.
-   - 로그에 기존 Google/Anthropic RSS 오류가 사라졌는지 확인한다.
-
-## 4. 이번 단계에서 하지 않는 것
-- 어제 날짜 필터링 정교화
-- 프론트 목록 UI 개편
-- HTML 수집기 실제 구현
-
-## 5. 완료 기준
-- 수집 실행이 정상 완료된다.
-- 깨진 RSS 소스 때문에 전체 수집이 흔들리지 않는다.
-- 현재 설정된 안정 RSS만으로 기사 수집이 이어진다.
+## Acceptance Criteria
+- `GET /api/articles` returns official OpenAI/Anthropic documents without database storage.
+- The frontend shows the full returned list.
+- No saved-state, digest-run, or selection-specific UI remains.
+- Local runtime no longer depends on MySQL.

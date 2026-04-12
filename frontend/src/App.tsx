@@ -1,24 +1,26 @@
 import { useEffect, useState } from "react";
 
 type Article = {
-  id: number;
+  provider: "OpenAI" | "Anthropic";
+  contentType: "Research" | "News";
   title: string;
   source: string;
-  topic: string;
-  level: string;
   summary: string;
   url: string;
   publishedAt: string | null;
-  saved: boolean;
 };
+
+type ProviderFilter = "All" | "OpenAI" | "Anthropic";
+type ContentFilter = "All" | "Research" | "News";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
 
 function App() {
   const [articles, setArticles] = useState<Article[]>([]);
-  const [savedArticles, setSavedArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [providerFilter, setProviderFilter] = useState<ProviderFilter>("All");
+  const [contentFilter, setContentFilter] = useState<ContentFilter>("All");
 
   useEffect(() => {
     async function loadArticles() {
@@ -26,26 +28,13 @@ function App() {
         setLoading(true);
         setError(null);
 
-        const [articlesResponse, savedResponse] = await Promise.all([
-          fetch(`${apiBaseUrl}/api/articles`),
-          fetch(`${apiBaseUrl}/api/articles/saved`),
-        ]);
-
-        if (!articlesResponse.ok) {
-          throw new Error(`Failed to load articles: ${articlesResponse.status}`);
+        const response = await fetch(`${apiBaseUrl}/api/articles`);
+        if (!response.ok) {
+          throw new Error(`Failed to load articles: ${response.status}`);
         }
 
-        if (!savedResponse.ok) {
-          throw new Error(`Failed to load saved articles: ${savedResponse.status}`);
-        }
-
-        const [articleData, savedData] = (await Promise.all([
-          articlesResponse.json(),
-          savedResponse.json(),
-        ])) as [Article[], Article[]];
-
+        const articleData = (await response.json()) as Article[];
         setArticles(articleData);
-        setSavedArticles(savedData);
       } catch (caughtError) {
         const message =
           caughtError instanceof Error
@@ -60,227 +49,157 @@ function App() {
     void loadArticles();
   }, []);
 
-  async function toggleSavedArticle(article: Article) {
-    try {
-      setError(null);
+  const visibleArticles =
+    articles.filter((article) => {
+      const matchesProvider =
+        providerFilter === "All" ? true : article.provider === providerFilter;
+      const matchesContent =
+        contentFilter === "All" ? true : article.contentType === contentFilter;
+      return matchesProvider && matchesContent;
+    });
 
-      const method = article.saved ? "DELETE" : "POST";
-      const response = await fetch(`${apiBaseUrl}/api/articles/${article.id}/save`, {
-        method,
-      });
+  const providerScopedArticles = articles.filter((article) =>
+    contentFilter === "All" ? true : article.contentType === contentFilter,
+  );
+  const contentScopedArticles = articles.filter((article) =>
+    providerFilter === "All" ? true : article.provider === providerFilter,
+  );
 
-      if (!response.ok) {
-        throw new Error("We could not update the saved list.");
-      }
-
-      const updatedArticle = (await response.json()) as Article;
-
-      setArticles((current) =>
-        current.map((item) => (item.id === updatedArticle.id ? updatedArticle : item)),
-      );
-      setSavedArticles((current) => {
-        if (updatedArticle.saved) {
-          const withoutPrevious = current.filter((item) => item.id !== updatedArticle.id);
-          return [updatedArticle, ...withoutPrevious];
-        }
-
-        return current.filter((item) => item.id !== updatedArticle.id);
-      });
-    } catch (caughtError) {
-      const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "We could not update the saved list.";
-      setError(message);
-    }
-  }
-
-  const leadArticle = articles[0] ?? null;
-  const restArticles = articles.slice(1);
+  const openAiCount = providerScopedArticles.filter((article) => article.provider === "OpenAI").length;
+  const anthropicCount = providerScopedArticles.filter((article) => article.provider === "Anthropic").length;
+  const researchCount = contentScopedArticles.filter((article) => article.contentType === "Research").length;
+  const newsCount = contentScopedArticles.filter((article) => article.contentType === "News").length;
 
   return (
     <main className="app-shell">
-      <header className="topbar">
-        <div className="masthead">
+      <header className="page-header">
+        <div>
           <p className="eyebrow">AI Daily News</p>
-          <p className="topbar-title">Daily reading desk</p>
-        </div>
-        <p className="issue-line">{formatIssueDate()}</p>
-      </header>
-
-      <section className="hero-panel">
-        <div className="hero-copy">
-          <p className="hero-kicker">Today&apos;s briefing</p>
-          <h1>Collected articles for today.</h1>
+          <h1>Official AI articles, collected in one place.</h1>
           <p className="deck">
-            A focused reading board for the latest AI articles, with a short saved list for
-            anything worth reopening later.
+            OpenAI and Anthropic research and news articles are collected by the backend and shown
+            here as a single reading list.
           </p>
         </div>
 
-        <div className="hero-stats">
-          <div className="hero-stat">
-            <span className="hero-stat-value">{articles.length}</span>
-            <span className="hero-stat-label">articles</span>
-          </div>
-          <div className="hero-stat">
-            <span className="hero-stat-value">{savedArticles.length}</span>
-            <span className="hero-stat-label">saved</span>
-          </div>
+        <div className="stats-card">
+          <p className="stats-label">Collected</p>
+          <strong>{visibleArticles.length}</strong>
+          <span>articles</span>
+          <p className="stats-meta">Updated {formatIssueDate()}</p>
         </div>
+      </header>
 
-        <p className="hero-note">
-          Start with the lead story, skim the rest, and save only the pieces you want to revisit.
-        </p>
-      </section>
+      {loading ? (
+        <section className="state-box">
+          <p className="state-title">Loading articles.</p>
+          <p className="state-copy">The latest official articles are being prepared.</p>
+        </section>
+      ) : null}
 
-      <section className="board">
-        <div className="content-column">
-          <section className="section-head">
+      {error ? (
+        <section className="state-box state-box-error">
+          <p className="state-title">The list could not be loaded.</p>
+          <p className="state-copy">{error}</p>
+        </section>
+      ) : null}
+
+      {!loading && !error && articles.length === 0 ? (
+        <section className="state-box">
+          <p className="state-title">No articles collected yet.</p>
+          <p className="state-copy">
+            The backend has not returned any official OpenAI or Anthropic documents yet.
+          </p>
+        </section>
+      ) : null}
+
+      {!loading && !error && articles.length > 0 ? (
+        <section className="article-section">
+          <div className="section-head">
             <div>
-              <p className="section-label">Reading list</p>
-              <h2>Latest articles</h2>
+              <p className="section-label">Collected list</p>
+              <h2>Latest official articles</h2>
             </div>
-            <span className="count-pill">{articles.length}</span>
-          </section>
-
-          {loading ? (
-            <div className="state-box">
-              <p className="state-title">Loading the article list.</p>
-              <p className="state-copy">The reading list and saved items are on their way.</p>
-            </div>
-          ) : null}
-
-          {error ? (
-            <div className="state-box state-box-error">
-              <p className="state-title">The list could not be loaded.</p>
-              <p className="state-copy state-error">{error}</p>
-            </div>
-          ) : null}
-
-          {!loading && !error && articles.length === 0 ? (
-            <div className="state-box">
-              <p className="state-title">No articles yet.</p>
-              <p className="state-copy">
-                The collection run has not produced anything readable yet. Try again once new
-                sources have been gathered.
-              </p>
-            </div>
-          ) : null}
-
-          {leadArticle ? (
-            <article className="article-feature" key={leadArticle.id}>
-              <div className="feature-head">
-                <div className="meta-row">
-                  <span className="lead-mark">Lead story</span>
-                  <span>{leadArticle.source}</span>
-                  <span>{formatPublishedAt(leadArticle.publishedAt)}</span>
-                </div>
-
-                <h3>{leadArticle.title}</h3>
-                <p className="summary">{leadArticle.summary}</p>
+            <div className="filters">
+              <div className="filter-row" role="tablist" aria-label="Provider filter">
+                <button
+                  type="button"
+                  className={providerFilter === "All" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setProviderFilter("All")}
+                >
+                  All ({articles.length})
+                </button>
+                <button
+                  type="button"
+                  className={providerFilter === "OpenAI" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setProviderFilter("OpenAI")}
+                >
+                  OpenAI ({openAiCount})
+                </button>
+                <button
+                  type="button"
+                  className={providerFilter === "Anthropic" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setProviderFilter("Anthropic")}
+                >
+                  Anthropic ({anthropicCount})
+                </button>
               </div>
-
-              <div className="feature-footer">
-                <div className="feature-tags">
-                  <p className="feature-side-label">Filed under</p>
-                  <div className="tag-row">
-                    <span className="tag">{leadArticle.topic}</span>
-                    <span className="tag tag-muted">{leadArticle.level}</span>
-                  </div>
-                </div>
-                <div className="feature-actions">
-                  <button
-                    type="button"
-                    className={leadArticle.saved ? "save-button is-saved" : "save-button"}
-                    onClick={() => {
-                      void toggleSavedArticle(leadArticle);
-                    }}
-                  >
-                    {leadArticle.saved ? "Saved" : "Save"}
-                  </button>
-                  <a href={leadArticle.url} target="_blank" rel="noreferrer">
-                    Read article
-                  </a>
-                </div>
+              <div className="filter-row" role="tablist" aria-label="Content type filter">
+                <button
+                  type="button"
+                  className={contentFilter === "All" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setContentFilter("All")}
+                >
+                  All types ({articles.length})
+                </button>
+                <button
+                  type="button"
+                  className={contentFilter === "Research" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setContentFilter("Research")}
+                >
+                  Research ({researchCount})
+                </button>
+                <button
+                  type="button"
+                  className={contentFilter === "News" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setContentFilter("News")}
+                >
+                  News ({newsCount})
+                </button>
               </div>
-            </article>
-          ) : null}
+            </div>
+          </div>
 
-          <div className="article-grid">
-            {restArticles.map((article, index) => (
-              <article className="article-card" key={article.id}>
+          <div className="article-list">
+            {visibleArticles.map((article) => (
+              <article className="article-card" key={article.url}>
                 <div className="meta-row">
-                  <span className="article-index">{String(index + 2).padStart(2, "0")}</span>
-                  <span>{article.source}</span>
+                  <span className="provider-tag">{article.provider}</span>
+                  <span className="content-tag">{article.contentType}</span>
+                  <span className="source-badge">{article.source}</span>
                   <span>{formatPublishedAt(article.publishedAt)}</span>
                 </div>
+
                 <h3>{article.title}</h3>
                 <p className="summary">{article.summary}</p>
-                <div className="card-footer">
-                  <div className="tag-row">
-                    <span className="tag">{article.topic}</span>
-                    <span className="tag tag-muted">{article.level}</span>
-                  </div>
-                  <div className="card-actions">
-                    <button
-                      type="button"
-                      className={article.saved ? "save-button is-saved" : "save-button"}
-                      onClick={() => {
-                        void toggleSavedArticle(article);
-                      }}
-                    >
-                      {article.saved ? "Saved" : "Save"}
-                    </button>
-                    <a href={article.url} target="_blank" rel="noreferrer">
-                      Read article
-                    </a>
-                  </div>
+
+                <div className="card-actions">
+                  <a href={article.url} target="_blank" rel="noreferrer">
+                    Read official document
+                  </a>
                 </div>
               </article>
             ))}
           </div>
-        </div>
 
-        <aside className="saved-panel">
-          <section className="section-head section-head-compact">
-            <div>
-              <p className="section-label">Revisit later</p>
-              <h2>Saved</h2>
-              <p className="saved-note">Your own short stack of articles worth reopening.</p>
+          {visibleArticles.length === 0 ? (
+            <div className="state-box inline-state">
+              <p className="state-title">No articles in this filter.</p>
+              <p className="state-copy">Try switching between OpenAI, Anthropic, or the full list.</p>
             </div>
-            <span className="count-pill count-pill-muted">{savedArticles.length}</span>
-          </section>
-
-          {savedArticles.length === 0 ? (
-            <div className="state-box state-box-secondary">
-              <p className="state-title">Nothing saved yet.</p>
-              <p className="state-copy">Save anything you want to come back to after skimming.</p>
-            </div>
-          ) : (
-            <ul className="saved-list">
-              {savedArticles.map((article) => (
-                <li className="saved-item" key={article.id}>
-                  <div>
-                    <strong>{article.title}</strong>
-                    <p>
-                      {article.source} · {article.topic} · {article.level}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void toggleSavedArticle(article);
-                    }}
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </aside>
-      </section>
+          ) : null}
+        </section>
+      ) : null}
     </main>
   );
 }

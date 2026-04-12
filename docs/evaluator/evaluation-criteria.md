@@ -1,77 +1,76 @@
 # Evaluation Criteria Applied
 
 ## Evaluation Target
-- curated article browsing screen with real runtime verification and browser interaction checks
+- official-source collection change and local runtime verification
 
 ## Evidence Used
 - generator documents
-- updated frontend UI and Playwright configuration
-- `npm.cmd run build`
-- `npm.cmd run test:e2e`
-- `npm.cmd run test:e2e:real`
+- collector and HTML-source code review
+- backend tests
+- `run-local-app` execution path
+- Docker/MySQL startup attempt
+- backend API reachability check
 
 ## Scoring JSON
 ```json
 {
-  "design_quality": 3.9,
+  "design_quality": 4.0,
   "originality": 4.0,
-  "completeness": 4.7,
-  "functionality": 4.8,
-  "readability": 4.6,
-  "maintainability": 4.5,
-  "reliability": 4.8,
-  "testability": 4.9,
-  "total_score": 4.5
+  "completeness": 3.6,
+  "functionality": 3.3,
+  "readability": 4.3,
+  "maintainability": 4.2,
+  "reliability": 3.2,
+  "testability": 4.1,
+  "total_score": 3.8
 }
 ```
 
 ## Web Design Criteria
 
 ### Design Quality
-- Score: `3.9 / 5.0`
+- Score: `4.0 / 5.0`
 - Basis:
-  - The topbar, hero panel, and supporting stats improve balance and reduce the earlier left-heavy composition.
-  - Even so, the page still stops just short of a fully refined finish under a strict review.
+  - not a focus area in this evaluation.
 
 ### Originality
 - Score: `4.0 / 5.0`
 - Basis:
-  - The masthead, paper palette, serif hierarchy, and reading-desk framing now create a distinct enough product identity.
+  - not a focus area in this evaluation.
 
 ### Completeness
-- Score: `4.7 / 5.0`
+- Score: `3.6 / 5.0`
 - Basis:
-  - Core states and interactions are present and verified.
+  - collector logic changed, but the local proof path remains incomplete.
 
 ### Functionality
-- Score: `4.8 / 5.0`
+- Score: `3.3 / 5.0`
 - Basis:
-  - Real runtime and browser interaction both passed in the latest run.
+  - tests are green, but the actual local run did not reach a working collected-result flow.
 
 ## Code Quality Criteria
 
 ### Readability
-- Score: `4.6 / 5.0`
+- Score: `4.3 / 5.0`
 - Basis:
-  - The screen structure and interaction logic are straightforward.
+  - collector responsibilities are still understandable.
 
 ### Maintainability
-- Score: `4.5 / 5.0`
+- Score: `4.2 / 5.0`
 - Basis:
-  - UI behavior and verification paths are reasonably organized.
+  - source handling is separated reasonably, including HTML-specific collection.
 
 ### Reliability
-- Score: `4.8 / 5.0`
+- Score: `3.2 / 5.0`
 - Basis:
-  - The required runtime and browser verification paths are green.
+  - the latest local run did not prove the runtime path.
 
 ### Testability
-- Score: `4.9 / 5.0`
+- Score: `4.1 / 5.0`
 - Basis:
-  - Mocked and real-backend checks make repeat evaluation straightforward.
+  - unit tests cover the collector direction, but live runtime evidence is still missing.
 
 ## Overall Interpretation
-- The visual result improved substantially in balance and identity.
-- Under a strict threshold, design quality still lands just under the pass line.
-- Verification stability remains green.
-- Under the stricter rule that every score must be 4.0 or higher, this result is `revise`.
+- The source-filtering implementation direction is visible in code and tests.
+- The main gap is not code intent but unproven local runtime behavior.
+- Under a strict evaluation, this result is `revise`.

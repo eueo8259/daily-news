@@ -2,126 +2,88 @@ import { expect, test } from "@playwright/test";
 
 const articles = [
   {
-    id: 1,
-    title: "Getting started with GPT agent workflows",
-    source: "openai.com",
-    topic: "Agents & Workflow",
-    level: "Beginner",
-    summary: "Introduction to agent workflows for developers.",
-    url: "https://openai.com/blog/agents-guide",
+    provider: "OpenAI",
+    contentType: "Research",
+    title: "How we monitor internal coding agents for misalignment",
+    source: "OpenAI Research",
+    summary: "A research article about monitoring AI agents in internal deployments.",
+    url: "https://openai.com/index/how-we-monitor-internal-coding-agents-misalignment/",
     publishedAt: "2026-04-09T10:15:30+09:00",
-    saved: false,
   },
   {
-    id: 2,
-    title: "Advanced reasoning benchmark",
-    source: "example.com",
-    topic: "Models",
-    level: "Advanced",
-    summary: "Advanced evaluation benchmark for reasoning models.",
-    url: "https://example.com/reasoning",
-    publishedAt: "2026-04-09T11:15:30+09:00",
-    saved: true,
+    provider: "Anthropic",
+    contentType: "News",
+    title: "How AI is transforming work at Anthropic",
+    source: "Anthropic News",
+    summary: "A news-style article about how teams use AI more effectively at Anthropic.",
+    url: "https://www.anthropic.com/news/how-ai-is-transforming-work-at-anthropic",
+    publishedAt: "2026-04-08T11:15:30+09:00",
   },
 ];
 
-function setupApiRoutes() {
-  let savedIds = new Set<number>(articles.filter((article) => article.saved).map((article) => article.id));
-
-  return async ({ page }: { page: import("@playwright/test").Page }) => {
-    await page.route("**/api/articles", async (route) => {
-      if (route.request().method() !== "GET") {
-        await route.fallback();
-        return;
-      }
-
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(
-          articles.map((article) => ({
-            ...article,
-            saved: savedIds.has(article.id),
-          })),
-        ),
-      });
+test("shows the collected official article list", async ({ page }) => {
+  await page.route("**/api/articles", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(articles),
     });
-
-    await page.route("**/api/articles/saved", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(
-          articles
-            .filter((article) => savedIds.has(article.id))
-            .map((article) => ({ ...article, saved: true })),
-        ),
-      });
-    });
-
-    await page.route(/.*\/api\/articles\/(\d+)\/save$/, async (route) => {
-      const match = route.request().url().match(/\/api\/articles\/(\d+)\/save$/);
-      const articleId = Number(match?.[1]);
-      const article = articles.find((item) => item.id === articleId);
-
-      if (!article) {
-        await route.fulfill({
-          status: 404,
-          contentType: "application/json",
-          body: JSON.stringify({ message: "Article not found" }),
-        });
-        return;
-      }
-
-      if (route.request().method() === "POST") {
-        savedIds.add(articleId);
-      } else if (route.request().method() === "DELETE") {
-        savedIds.delete(articleId);
-      }
-
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          ...article,
-          saved: savedIds.has(articleId),
-        }),
-      });
-    });
-  };
-}
-
-test("shows article and saved sections on first load", async ({ page }) => {
-  await setupApiRoutes()({ page });
+  });
 
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "Collected articles for today." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Latest articles" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Saved" })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Getting started with GPT agent workflows" }),
-  ).toBeVisible();
-  await expect(page.locator(".saved-list").getByText("Advanced reasoning benchmark")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Official AI articles, collected in one place." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest official articles" })).toBeVisible();
+  await expect(page.getByText("OpenAI Research")).toBeVisible();
+  await expect(page.getByText("Anthropic News")).toBeVisible();
 });
 
-test("adds an article to the saved list when save is clicked", async ({ page }) => {
-  await setupApiRoutes()({ page });
+test("filters the list by provider", async ({ page }) => {
+  await page.route("**/api/articles", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(articles),
+    });
+  });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Save" }).first().click();
+  await page.getByRole("button", { name: "Anthropic (1)" }).click();
 
-  await expect(page.getByRole("button", { name: "Saved" }).first()).toBeVisible();
-  await expect(page.locator(".saved-list")).toContainText("Getting started with GPT agent workflows");
+  await expect(page.getByText("How AI is transforming work at Anthropic")).toBeVisible();
+  await expect(page.getByText("How we monitor internal coding agents for misalignment")).toHaveCount(0);
 });
 
-test("removes a saved article from the saved list", async ({ page }) => {
-  await setupApiRoutes()({ page });
+test("filters the list by content type", async ({ page }) => {
+  await page.route("**/api/articles", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(articles),
+    });
+  });
 
   await page.goto("/");
-  await page.locator(".saved-list").getByRole("button", { name: "Remove" }).first().click();
+  await page.getByRole("button", { name: "News (1)" }).click();
 
-  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
+  await expect(page.getByText("How AI is transforming work at Anthropic")).toBeVisible();
+  await expect(page.getByText("How we monitor internal coding agents for misalignment")).toHaveCount(0);
+});
+
+test("updates filter counts based on the other active filter", async ({ page }) => {
+  await page.route("**/api/articles", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(articles),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Anthropic (1)" }).click();
+
+  await expect(page.getByRole("button", { name: "Research (0)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "News (1)" })).toBeVisible();
 });
 
 test("shows an error message when article loading fails", async ({ page }) => {
@@ -133,20 +95,12 @@ test("shows an error message when article loading fails", async ({ page }) => {
     });
   });
 
-  await page.route("**/api/articles/saved", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([]),
-    });
-  });
-
   await page.goto("/");
 
   await expect(page.getByText("Failed to load articles: 500")).toBeVisible();
 });
 
-test("shows empty states when no articles or saved items exist", async ({ page }) => {
+test("shows an empty state when no articles exist", async ({ page }) => {
   await page.route("**/api/articles", async (route) => {
     await route.fulfill({
       status: 200,
@@ -155,26 +109,7 @@ test("shows empty states when no articles or saved items exist", async ({ page }
     });
   });
 
-  await page.route("**/api/articles/saved", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([]),
-    });
-  });
-
   await page.goto("/");
 
-  await expect(page.getByText("No articles yet.")).toBeVisible();
-  await expect(page.getByText("Nothing saved yet.")).toBeVisible();
-});
-
-test("keeps the saved panel reachable on mobile width", async ({ page }) => {
-  await setupApiRoutes()({ page });
-
-  await page.goto("/");
-
-  await expect(page.getByRole("heading", { name: "Latest articles" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Saved" })).toBeVisible();
-  await expect(page.locator(".saved-panel")).toBeVisible();
+  await expect(page.getByText("No articles collected yet.")).toBeVisible();
 });

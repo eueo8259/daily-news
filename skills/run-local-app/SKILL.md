@@ -1,102 +1,54 @@
 ---
 name: run-local-app
 description: |
-  [Trigger]: "로컬로 실행해줘", "웹 띄워줘", "네가 다 실행하고 주소만 줘" 같은 요청에 반응한다.
-  [Input]: 현재 저장소의 실행 구조와 로컬 실행 규칙 문서.
-  [Outcome]: 필요한 로컬 의존성을 준비하고, 백엔드와 프런트를 실행한 뒤, 사용자가 바로 열 수 있는 브라우저 주소를 전달한다.
-version: 1.0
+  Trigger when the user asks to run the local app, open the web UI, or execute the project and return the browser URL.
+version: 2.0
 ---
 
 # Run Local App Skill
 
-## 1. 목적
-사용자가 직접 여러 터미널 명령을 입력하지 않아도, 에이전트가 로컬 실행에 필요한 절차를 순서대로 대신 수행하고 최종 접속 주소만 간단히 안내하도록 한다.
+## Goal
+Run the backend and frontend for the current repository and return the URL the user can open right away.
 
-## 2. 핵심 규칙
-- 실행 전에 항상 관련 실행 문서를 먼저 확인한다.
-- 문서 출력이 깨져 보이면 파일이 사라진 것으로 판단하지 말고, UTF-8로 다시 읽어 확인한다.
-- 장시간 실행 프로세스는 필요한 경우 권한 승인을 요청한다.
-- 이미 떠 있는 프로세스가 있으면 충돌을 피하기 위해 포트 점유 상태를 먼저 확인한다.
-- 사용자가 원하지 않는 불필요한 재설치나 초기화는 하지 않는다.
-- 최종 응답은 실행 결과와 접속 URL 중심으로 짧게 전달한다.
+## Context To Read First
+1. [C:/ai-daily-news/docs/verification.md](C:/ai-daily-news/docs/verification.md)
+2. [C:/ai-daily-news/AGENTS.md](C:/ai-daily-news/AGENTS.md)
+3. Backend and frontend runtime config files
+4. Optional local tool paths: [C:/ai-daily-news/.local/tool-paths.md](C:/ai-daily-news/.local/tool-paths.md)
 
-## 3. 기본 컨텍스트
-아래 순서로 문서를 확인한다.
-1. `docs/verification.md`
-2. 루트 `AGENTS.md`
-3. 관련 서비스 설정 파일
-   - `backend/ai-daily-news/src/main/resources/application*.yml`
-   - `frontend/package.json`
-   - `frontend/vite.config.*`
-4. 선택 사항: `.local/tool-paths.md`
+## Current Runtime Model
+- No database is required for the current article flow.
+- Backend collects official OpenAI and Anthropic documents on request.
+- Frontend only needs the backend `/api/articles` endpoint.
 
-## 4. 기본 실행 절차
+## Standard Flow
+1. Check whether backend `8080` is already responding.
+2. If backend is not running, start `backend/ai-daily-news` with `.\gradlew.bat bootRun`.
+3. Check whether frontend `5173` is already responding.
+4. If frontend is not running, start `frontend` with `npm.cmd run dev`.
+5. Confirm both URLs respond.
+6. Return the frontend URL first.
 
-### Step 1. 실행 구조 확인
-- 백엔드 실행 명령, 프런트 실행 명령, DB 의존성, 기본 포트를 확인한다.
-- 포트 충돌 가능성이 있으면 기존 프로세스 확인부터 한다.
+## Default Commands
+- Backend:
+  - workdir: `backend/ai-daily-news`
+  - command: `.\gradlew.bat bootRun`
+- Frontend:
+  - workdir: `frontend`
+  - command: `npm.cmd run dev`
 
-### Step 2. DB 준비
-- 프로젝트가 Docker 기반 로컬 DB를 제공하면 먼저 띄운다.
-- 이 저장소 기본 경로:
-  - 저장소 루트에서 `docker compose up -d mysql`
-- healthcheck가 있으면 정상 상태까지 확인한다.
-
-### Step 3. 백엔드 실행
-- 기본 작업 디렉터리: `backend/ai-daily-news`
-- 기본 명령: `.\gradlew.bat bootRun`
-- 포트 `8080` 리슨 또는 API 응답으로 정상 기동 여부를 확인한다.
-- 기존 프로세스가 이미 정상 동작 중이면 중복 실행하지 않는다.
-
-### Step 4. 프런트 실행
-- 기본 작업 디렉터리: `frontend`
-- 기본 명령: `npm.cmd run dev`
-- 포트 `5173` 또는 설정 파일에 정의된 포트로 접속 가능 여부를 확인한다.
-
-### Step 5. 최종 전달
-- 사용자가 열 브라우저 주소를 한 줄로 전달한다.
-- 필요 시 함께 전달할 정보:
-  - 백엔드 API 주소
-  - 실행 중인 포트
-  - 이미 켜져 있던 프로세스를 재사용했는지 여부
-
-## 5. 이 저장소 기본값
-- DB:
-  - `docker compose up -d mysql`
-  - MySQL 포트: `3307`
-- 백엔드:
-  - `backend/ai-daily-news`
-  - `.\gradlew.bat bootRun`
-  - 기본 포트: `8080`
-- 프런트:
-  - `frontend`
-  - `npm.cmd run dev`
-  - 기본 포트: `5173`
-- 브라우저 접속 주소:
+## Verification Targets
+- Backend health:
+  - `http://127.0.0.1:8080/api/articles`
+- Frontend:
   - `http://127.0.0.1:5173`
 
-## 6. 검증 체크리스트
-- MySQL 컨테이너가 실행 중인가
-- 백엔드가 8080에서 응답하는가
-- 프런트가 5173에서 열리는가
-- 프런트에서 `/api` 프록시가 백엔드와 연결되는가
+## Success Response
+- Keep it short.
+- Return the browser URL first:
+  - [http://127.0.0.1:5173](http://127.0.0.1:5173)
 
-## 7. 보고 형식
-- 성공 시:
-  - "실행해뒀습니다. [http://127.0.0.1:5173](http://127.0.0.1:5173) 로 열면 됩니다."
-- 일부 실패 시:
-  - 어떤 단계가 막혔는지 한 줄 요약
-  - 사용자가 바로 조치할 수 있는 최소 정보만 전달
-
-## 8. 트러블슈팅
-- `bootRun` 실패:
-  - 8080 포트 점유 여부를 먼저 확인한다.
-  - 로컬 DB 미기동 여부를 확인한다.
-- 프런트 미실행:
-  - `npm.cmd` 절대경로 또는 `.local/tool-paths.md`를 확인한다.
-- Docker 미실행:
-  - Docker Desktop 상태와 `docker compose ps` 결과를 확인한다.
-
-## 9. 성공 기준
-- 사용자가 별도 터미널 작업 없이 접속 URL만 받아서 웹 화면을 열 수 있다.
-- 백엔드와 프런트가 모두 실행 중이고, 기본 화면 진입이 가능하다.
+## Failure Handling
+- If backend fails, report the backend failure point and stop.
+- If frontend fails, report the frontend failure point and stop.
+- Do not mention MySQL or Docker unless the user explicitly asks about old runtime history.

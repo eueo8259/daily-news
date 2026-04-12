@@ -1,57 +1,15 @@
 spring:
   application:
     name: ai-daily-news
-  datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:ai_daily_news}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Seoul&characterEncoding=UTF-8
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:root}
-    driver-class-name: com.mysql.cj.jdbc.Driver
-  jpa:
-    hibernate:
-      ddl-auto: update
-    properties:
-      hibernate:
-        dialect: org.hibernate.dialect.MySQLDialect
-        format_sql: true
-    open-in-view: false
 
 app:
   rss:
     feeds:
+      - name: OpenAI Research
+        url: https://openai.com/ko-KR/news/research/
       - name: OpenAI News
-        url: https://openai.com/news/rss.xml
-        type: RSS
-        tier: OFFICIAL
-      - name: GitHub Blog
-        url: https://github.blog/feed/
-        type: RSS
-        tier: OFFICIAL
-      - name: Hugging Face Blog
-        url: https://huggingface.co/blog/feed.xml
-        type: RSS
-        tier: OFFICIAL
-      - name: Google AI Blog
-        url: https://blog.google/technology/ai/
-        type: HTML
-        tier: OFFICIAL
+        url: https://openai.com/news/
+      - name: Anthropic Research
+        url: https://www.anthropic.com/research
       - name: Anthropic News
         url: https://www.anthropic.com/news
-        type: HTML
-        tier: OFFICIAL
-      - name: Simon Willison Weblog
-        url: https://simonwillison.net/atom/everything/
-        type: RSS
-        tier: EDUCATIONAL
-      - name: Latent Space
-        url: https://www.latent.space/feed
-        type: RSS
-        tier: EDUCATIONAL
-      - name: OpenAI Research Index
-        url: https://openai.com/research/
-        type: HTML
-        tier: OFFICIAL
-  discord:
-    webhook-url: https://discord.com/api/webhooks/replace-me
-  digest:
-    cron: 0 0 9 * * *
-    zone: Asia/Seoul
