@@ -1,49 +1,80 @@
 # Verification Guide
 
-## 목적
-- 이 문서는 저장소의 표준 검증 절차를 정의한다.
-- 구현자와 evaluator는 아래 순서와 기준을 우선 적용한다.
+## Goal
+- Define the default verification path for the current repository.
+- Keep the evaluator path aligned with the current architecture.
 
-## 기본 원칙
-- formatter, linter, test, build를 우선 수행한다.
-- UI 변경이 있으면 브라우저 자동화 검증 또는 수동 검증을 추가한다.
-- 실행할 수 없는 항목은 이유와 대체 근거를 반드시 기록한다.
+## Current Architecture
+- Backend collects official OpenAI and Anthropic articles directly.
+- Backend returns the live collected list through `GET /api/articles`.
+- Liked articles are stored in MySQL through `/api/articles/liked`.
 
-## 백엔드
-- 작업 디렉터리: `backend/ai-daily-news`
+## Database
+- workdir: repository root
+- local secret file:
+  - copy `.env.example` to `.env`
+  - set local-only MySQL credentials in `.env`
+- start:
+  - `docker compose up -d mysql`
+- local connection shape:
+  - host: `127.0.0.1`
+  - port: `.env` -> `MYSQL_PORT`
+  - database: `.env` -> `MYSQL_DATABASE`
+  - username: `.env` -> `MYSQL_USERNAME`
+  - password: `.env` -> `MYSQL_PASSWORD`
+
+## Backend
+- workdir: `backend/ai-daily-news`
 - test/build:
   - `.\gradlew.bat test build`
-- 서버 실행:
+- local run:
+  - load `.env` into the shell first
+  - PowerShell example:
+    - `Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item -Path \"Env:$name\" -Value $value }`
   - `.\gradlew.bat bootRun`
 
-## 프런트엔드
-- 작업 디렉터리: `frontend`
-- formatter:
-  - 별도 명령이 없으면 미구성으로 기록한다.
-- linter:
-  - 별도 명령이 없으면 미구성으로 기록한다.
+## Frontend
+- workdir: `frontend`
 - build:
   - `npm.cmd run build`
-- 개발 서버:
+- local run:
   - `npm.cmd run dev`
 
-## UI 자동 검증
-- 작업 디렉터리: `frontend`
-- E2E 실행:
+## UI Automation
+- mocked e2e:
   - `npm.cmd run test:e2e`
-- 디버그 실행:
-  - `npm.cmd run test:e2e:headed`
-- 리포트 확인:
-  - `npm.cmd run test:e2e:report`
+- real backend smoke:
+  - `npm.cmd run test:e2e:real`
+  - this command now prepares Docker/MySQL and the backend before running the real Playwright smoke
 
-## 기본 UI 체크포인트
-- 메인 진입 시 선별된 아티클 목록이 보인다.
-- 저장 버튼 클릭 시 저장 목록에 반영된다.
-- 저장 해제 시 저장 목록에서 제거된다.
-- API 오류 시 사용자에게 에러 문구가 보인다.
-- 모바일 폭에서 저장 목록과 메인 목록이 모두 접근 가능하다.
+## Runtime Checks
+1. Start MySQL.
+2. Start backend.
+3. Confirm:
+   - `GET http://127.0.0.1:8080/api/articles`
+   - `GET http://127.0.0.1:8080/api/articles/liked`
+4. Start frontend.
+5. Confirm:
+   - `http://127.0.0.1:5173`
 
-## evaluator 기준
-- 코드 변경만으로 판정하지 않는다.
-- UI 변경이 있으면 브라우저 자동화 결과 또는 수동 검증 결과를 근거로 반영한다.
-- 자동화가 가능한 환경이면 브라우저 실행 결과를 우선 근거로 사용한다.
+## Real Smoke Notes
+- `npm.cmd run test:e2e:real` uses [run-real-e2e.ps1](C:/ai-daily-news/scripts/run-real-e2e.ps1).
+- The script:
+  - requires `.env`
+  - starts Docker Desktop when the daemon is unavailable
+  - runs `docker compose up -d mysql`
+  - waits for MySQL health
+  - starts backend `bootRun` if `8080` is not already responding
+  - runs the real Playwright smoke after the runtime is ready
+
+## Evaluator Evidence
+- If backend and frontend both run, the strongest evidence is:
+  1. MySQL is healthy
+  2. backend responds on `8080`
+  3. frontend responds on `5173`
+  4. `/api/articles` returns recent official article data
+  5. `/api/articles/liked` can store and return liked articles
+
+## Notes
+- Formatter and linter commands are not currently defined in the repository.
+- If they are still missing, record that as an explicit limitation instead of silently skipping it.

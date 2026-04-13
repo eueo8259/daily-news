@@ -5,6 +5,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app.rss")
 public record RssProperties(
-        List<String> feeds
+        List<FeedSource> feeds
 ) {
+    public record FeedSource(
+            String name,
+            String url
+    ) {}
 }

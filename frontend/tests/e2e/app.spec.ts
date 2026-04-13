@@ -2,132 +2,132 @@ import { expect, test } from "@playwright/test";
 
 const articles = [
   {
-    id: 1,
-    title: "Getting started with GPT agent workflows",
-    source: "openai.com",
-    topic: "Agents & Workflow",
-    level: "Beginner",
-    summary: "Introduction to agent workflows for developers.",
-    url: "https://openai.com/blog/agents-guide",
+    provider: "OpenAI",
+    contentType: "Research",
+    title: "How we monitor internal coding agents for misalignment",
+    source: "OpenAI Research",
+    summary: "A research article about monitoring AI agents in internal deployments.",
+    url: "https://openai.com/index/how-we-monitor-internal-coding-agents-misalignment/",
     publishedAt: "2026-04-09T10:15:30+09:00",
-    saved: false,
+    liked: false,
   },
   {
-    id: 2,
-    title: "Advanced reasoning benchmark",
-    source: "example.com",
-    topic: "Models",
-    level: "Advanced",
-    summary: "Advanced evaluation benchmark for reasoning models.",
-    url: "https://example.com/reasoning",
-    publishedAt: "2026-04-09T11:15:30+09:00",
-    saved: true,
+    provider: "Anthropic",
+    contentType: "News",
+    title: "How AI is transforming work at Anthropic",
+    source: "Anthropic News",
+    summary: "A news-style article about how teams use AI more effectively at Anthropic.",
+    url: "https://www.anthropic.com/news/how-ai-is-transforming-work-at-anthropic",
+    publishedAt: "2026-04-08T11:15:30+09:00",
+    liked: false,
   },
 ];
 
-function setupApiRoutes() {
-  let savedIds = new Set<number>(articles.filter((article) => article.saved).map((article) => article.id));
+const likedArticles = [
+  {
+    provider: "Anthropic",
+    contentType: "News",
+    title: "How AI is transforming work at Anthropic",
+    source: "Anthropic News",
+    summary: "A news-style article about how teams use AI more effectively at Anthropic.",
+    url: "https://www.anthropic.com/news/how-ai-is-transforming-work-at-anthropic",
+    publishedAt: "2026-04-08T11:15:30+09:00",
+    likedAt: "2026-04-12T10:00:00+09:00",
+  },
+];
 
-  return async ({ page }: { page: import("@playwright/test").Page }) => {
-    await page.route("**/api/articles", async (route) => {
-      if (route.request().method() !== "GET") {
-        await route.fallback();
-        return;
-      }
-
+async function mockArticleEndpoints(page: import("@playwright/test").Page) {
+  await page.route("**/api/articles/liked", async (route) => {
+    if (route.request().method() === "GET") {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(
-          articles.map((article) => ({
-            ...article,
-            saved: savedIds.has(article.id),
-          }))
-        ),
+        body: JSON.stringify(likedArticles),
       });
-    });
+      return;
+    }
 
-    await page.route("**/api/articles/saved", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(
-          articles
-            .filter((article) => savedIds.has(article.id))
-            .map((article) => ({ ...article, saved: true }))
-        ),
-      });
-    });
-
-    await page.route(/.*\/api\/articles\/(\d+)\/save$/, async (route) => {
-      const match = route.request().url().match(/\/api\/articles\/(\d+)\/save$/);
-      const articleId = Number(match?.[1]);
-      const article = articles.find((item) => item.id === articleId);
-
-      if (!article) {
-        await route.fulfill({
-          status: 404,
-          contentType: "application/json",
-          body: JSON.stringify({ message: "Article not found" }),
-        });
-        return;
-      }
-
-      if (route.request().method() === "POST") {
-        savedIds.add(articleId);
-      } else if (route.request().method() === "DELETE") {
-        savedIds.delete(articleId);
-      }
-
+    if (route.request().method() === "POST") {
+      const payload = route.request().postDataJSON();
       await route.fulfill({
         status: 200,
         contentType: "application/json",
         body: JSON.stringify({
-          ...article,
-          saved: savedIds.has(articleId),
+          ...payload,
+          likedAt: "2026-04-13T10:00:00+09:00",
         }),
       });
+      return;
+    }
+
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: "",
     });
-  };
+  });
+
+  await page.route("**/api/articles", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(articles),
+    });
+  });
 }
 
-test("shows curated and saved lists on first load", async ({ page }) => {
-  await setupApiRoutes()({ page });
+test("shows the collected official article list", async ({ page }) => {
+  await mockArticleEndpoints(page);
 
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "선별된 아티클" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "저장 목록" })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Getting started with GPT agent workflows" })
-  ).toBeVisible();
-  await expect(
-    page.locator(".saved-list").getByText("Advanced reasoning benchmark")
-  ).toBeVisible();
+  const collectedSection = page.locator(".article-section");
+
+  await expect(page.getByRole("heading", { name: "공식 AI 아티클만 한곳에 모았습니다." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "최신 공식 아티클" })).toBeVisible();
+  await expect(collectedSection.getByText("OpenAI Research")).toBeVisible();
+  await expect(collectedSection.getByText("Anthropic News").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "좋아요한 아티클 (1)" })).toBeVisible();
 });
 
-test("adds an article to the saved list when save is clicked", async ({ page }) => {
-  await setupApiRoutes()({ page });
+test("filters the list by provider", async ({ page }) => {
+  await mockArticleEndpoints(page);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "저장하기" }).first().click();
+  await page.getByRole("button", { name: "Anthropic (1)" }).click();
 
-  await expect(page.getByRole("button", { name: "저장됨" }).first()).toBeVisible();
-  await expect(page.locator(".saved-list")).toContainText("Getting started with GPT agent workflows");
+  await expect(page.locator(".article-section").getByText("How AI is transforming work at Anthropic")).toBeVisible();
+  await expect(page.getByText("How we monitor internal coding agents for misalignment")).toHaveCount(0);
 });
 
-test("removes a saved article from the saved list", async ({ page }) => {
-  await setupApiRoutes()({ page });
+test("filters the list by content type", async ({ page }) => {
+  await mockArticleEndpoints(page);
 
   await page.goto("/");
-  await page.locator(".saved-list").getByRole("button", { name: "제거" }).first().click();
+  await page.getByRole("button", { name: "뉴스 (1)" }).click();
 
-  await expect(
-    page.getByText("저장한 아티클이 아직 없습니다. 오른쪽 목록에서 필요한 글을 담아보세요.")
-  ).toBeVisible();
+  await expect(page.locator(".article-section").getByText("How AI is transforming work at Anthropic")).toBeVisible();
+  await expect(page.getByText("How we monitor internal coding agents for misalignment")).toHaveCount(0);
+});
+
+test("updates filter counts based on the other active filter", async ({ page }) => {
+  await mockArticleEndpoints(page);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Anthropic (1)" }).click();
+
+  await expect(page.getByRole("button", { name: "리서치 (0)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "뉴스 (1)" })).toBeVisible();
 });
 
 test("shows an error message when article loading fails", async ({ page }) => {
+  await page.route("**/api/articles/liked", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    });
+  });
   await page.route("**/api/articles", async (route) => {
     await route.fulfill({
       status: 500,
@@ -136,7 +136,20 @@ test("shows an error message when article loading fails", async ({ page }) => {
     });
   });
 
-  await page.route("**/api/articles/saved", async (route) => {
+  await page.goto("/");
+
+  await expect(page.getByText("아티클 목록을 불러오지 못했습니다: 500")).toBeVisible();
+});
+
+test("shows an empty state when no articles exist", async ({ page }) => {
+  await page.route("**/api/articles/liked", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    });
+  });
+  await page.route("**/api/articles", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -146,15 +159,27 @@ test("shows an error message when article loading fails", async ({ page }) => {
 
   await page.goto("/");
 
-  await expect(page.getByText("Failed to load curated articles: 500")).toBeVisible();
+  await expect(page.getByText("아직 수집된 아티클이 없습니다.")).toBeVisible();
 });
 
-test("keeps both panels reachable on mobile width", async ({ page }) => {
-  await setupApiRoutes()({ page });
+test("likes an article and shows it in the liked section", async ({ page }) => {
+  await mockArticleEndpoints(page);
 
   await page.goto("/");
+  await page.getByRole("button", { name: "좋아요" }).first().click();
+  await page.getByRole("button", { name: /좋아요한 아티클 \(\d+\)/ }).click();
 
-  await expect(page.getByRole("heading", { name: "선별된 아티클" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "저장 목록" })).toBeVisible();
-  await expect(page.locator(".saved-panel")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "좋아요한 아티클" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "좋아요 취소" }).first()).toBeVisible();
+});
+
+test("switches to the liked articles page", async ({ page }) => {
+  await mockArticleEndpoints(page);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "좋아요한 아티클 (1)" }).click();
+
+  await expect(page.getByRole("heading", { name: "좋아요한 아티클" })).toBeVisible();
+  await expect(page.getByText("How AI is transforming work at Anthropic")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "최신 공식 아티클" })).toHaveCount(0);
 });

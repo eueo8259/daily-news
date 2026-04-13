@@ -1,24 +1,31 @@
 import { useEffect, useState } from "react";
 
 type Article = {
-  id: number;
+  provider: "OpenAI" | "Anthropic";
+  contentType: "Research" | "News";
   title: string;
   source: string;
-  topic: string;
-  level: string;
   summary: string;
   url: string;
   publishedAt: string | null;
-  saved: boolean;
+  liked: boolean;
 };
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8080";
+type ProviderFilter = "All" | "OpenAI" | "Anthropic";
+type ContentFilter = "All" | "Research" | "News";
+type PageView = "articles" | "liked";
+
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "";
 
 function App() {
   const [articles, setArticles] = useState<Article[]>([]);
-  const [savedArticles, setSavedArticles] = useState<Article[]>([]);
+  const [likedArticles, setLikedArticles] = useState<Article[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [likeBusyUrl, setLikeBusyUrl] = useState<string | null>(null);
+  const [pageView, setPageView] = useState<PageView>("articles");
+  const [providerFilter, setProviderFilter] = useState<ProviderFilter>("All");
+  const [contentFilter, setContentFilter] = useState<ContentFilter>("All");
 
   useEffect(() => {
     async function loadArticles() {
@@ -26,33 +33,26 @@ function App() {
         setLoading(true);
         setError(null);
 
-        const [articlesResponse, savedResponse] = await Promise.all([
+        const [articlesResponse, likedResponse] = await Promise.all([
           fetch(`${apiBaseUrl}/api/articles`),
-          fetch(`${apiBaseUrl}/api/articles/saved`),
+          fetch(`${apiBaseUrl}/api/articles/liked`),
         ]);
 
         if (!articlesResponse.ok) {
-          throw new Error(
-            `Failed to load curated articles: ${articlesResponse.status}`
-          );
+          throw new Error(`아티클 목록을 불러오지 못했습니다: ${articlesResponse.status}`);
         }
 
-        if (!savedResponse.ok) {
-          throw new Error(`Failed to load saved articles: ${savedResponse.status}`);
+        if (!likedResponse.ok) {
+          throw new Error(`좋아요한 아티클을 불러오지 못했습니다: ${likedResponse.status}`);
         }
 
-        const [articleData, savedData] = (await Promise.all([
-          articlesResponse.json(),
-          savedResponse.json(),
-        ])) as [Article[], Article[]];
-
+        const articleData = (await articlesResponse.json()) as Article[];
+        const likedArticleData = (await likedResponse.json()) as Article[];
         setArticles(articleData);
-        setSavedArticles(savedData);
+        setLikedArticles(likedArticleData.map((article) => ({ ...article, liked: true })));
       } catch (caughtError) {
         const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "선별된 아티클을 불러오지 못했습니다.";
+          caughtError instanceof Error ? caughtError.message : "아티클 목록을 불러오지 못했습니다.";
         setError(message);
       } finally {
         setLoading(false);
@@ -62,159 +62,355 @@ function App() {
     void loadArticles();
   }, []);
 
-  async function toggleSavedArticle(article: Article) {
-    try {
-      setError(null);
+  const visibleArticles = articles.filter((article) => {
+    const matchesProvider =
+      providerFilter === "All" ? true : article.provider === providerFilter;
+    const matchesContent =
+      contentFilter === "All" ? true : article.contentType === contentFilter;
+    return matchesProvider && matchesContent;
+  });
 
-      const method = article.saved ? "DELETE" : "POST";
-      const response = await fetch(`${apiBaseUrl}/api/articles/${article.id}/save`, {
-        method,
+  const providerScopedArticles = articles.filter((article) =>
+    contentFilter === "All" ? true : article.contentType === contentFilter,
+  );
+  const contentScopedArticles = articles.filter((article) =>
+    providerFilter === "All" ? true : article.provider === providerFilter,
+  );
+
+  const openAiCount = providerScopedArticles.filter((article) => article.provider === "OpenAI").length;
+  const anthropicCount = providerScopedArticles.filter((article) => article.provider === "Anthropic").length;
+  const researchCount = contentScopedArticles.filter((article) => article.contentType === "Research").length;
+  const newsCount = contentScopedArticles.filter((article) => article.contentType === "News").length;
+  const featuredArticle = visibleArticles[0] ?? null;
+  const secondaryArticles = visibleArticles.slice(1);
+
+  async function toggleLike(article: Article) {
+    try {
+      setLikeBusyUrl(article.url);
+
+      if (article.liked) {
+        const response = await fetch(
+          `${apiBaseUrl}/api/articles/liked?url=${encodeURIComponent(article.url)}`,
+          { method: "DELETE" },
+        );
+
+        if (!response.ok) {
+          throw new Error(`좋아요를 취소하지 못했습니다: ${response.status}`);
+        }
+
+        setArticles((current) =>
+          current.map((currentArticle) =>
+            currentArticle.url === article.url ? { ...currentArticle, liked: false } : currentArticle,
+          ),
+        );
+        setLikedArticles((current) => current.filter((currentArticle) => currentArticle.url !== article.url));
+        return;
+      }
+
+      const response = await fetch(`${apiBaseUrl}/api/articles/liked`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          provider: article.provider,
+          contentType: article.contentType,
+          title: article.title,
+          source: article.source,
+          summary: article.summary,
+          url: article.url,
+          publishedAt: article.publishedAt,
+        }),
       });
 
       if (!response.ok) {
-        throw new Error("저장 상태를 변경하지 못했습니다.");
+        throw new Error(`좋아요를 저장하지 못했습니다: ${response.status}`);
       }
 
-      const updatedArticle = (await response.json()) as Article;
+      const likedArticle = (await response.json()) as Article;
+      const normalizedLikedArticle = { ...likedArticle, liked: true };
 
       setArticles((current) =>
-        current.map((item) => (item.id === updatedArticle.id ? updatedArticle : item))
+        current.map((currentArticle) =>
+          currentArticle.url === article.url ? { ...currentArticle, liked: true } : currentArticle,
+        ),
       );
-      setSavedArticles((current) => {
-        if (updatedArticle.saved) {
-          const withoutPrevious = current.filter(
-            (item) => item.id !== updatedArticle.id
-          );
-          return [updatedArticle, ...withoutPrevious];
-        }
-        return current.filter((item) => item.id !== updatedArticle.id);
+      setLikedArticles((current) => {
+        const withoutDuplicate = current.filter((currentArticle) => currentArticle.url !== article.url);
+        return [normalizedLikedArticle, ...withoutDuplicate];
       });
     } catch (caughtError) {
       const message =
-        caughtError instanceof Error
-          ? caughtError.message
-          : "저장 상태를 변경하지 못했습니다.";
+        caughtError instanceof Error ? caughtError.message : "좋아요 목록을 업데이트하지 못했습니다.";
       setError(message);
+    } finally {
+      setLikeBusyUrl(null);
     }
   }
 
   return (
     <main className="app-shell">
-      <section className="hero">
-        <p className="eyebrow">AI Daily News</p>
-        <h1>필요한 AI 아티클만 골라서 학습 목록으로 쌓아두세요.</h1>
-        <p className="hero-copy">
-          운영자가 선별한 아티클을 훑어보고, 지금 읽을 글만 저장해 개인 학습 큐를
-          만드는 가장 작은 버전입니다.
-        </p>
-      </section>
-
-      <section className="dashboard">
-        <div className="panel">
-          <div className="panel-header">
-            <div>
-              <p className="panel-kicker">Curated</p>
-              <h2>선별된 아티클</h2>
+      <header className="page-header">
+        <div className="hero-panel">
+          <div className="hero-copy">
+            <p className="eyebrow">AI Daily News</p>
+            <div className="hero-body">
+              <h1>공식 AI 아티클만 한곳에 모았습니다.</h1>
+              <p className="deck">
+                OpenAI와 Anthropic의 리서치와 뉴스를 모아 보고, 마음에 드는 글은 좋아요로
+                저장해 다시 확인할 수 있는 읽기 보드입니다.
+              </p>
             </div>
-            <span className="count-pill">{articles.length}</span>
+          </div>
+        </div>
+      </header>
+
+      <nav className="page-tabs" aria-label="아티클 보기 방식">
+        <button
+          type="button"
+          className={pageView === "articles" ? "page-tab is-active" : "page-tab"}
+          onClick={() => setPageView("articles")}
+        >
+          전체 아티클
+        </button>
+        <button
+          type="button"
+          className={pageView === "liked" ? "page-tab is-active" : "page-tab"}
+          onClick={() => setPageView("liked")}
+        >
+          좋아요한 아티클 ({likedArticles.length})
+        </button>
+      </nav>
+
+      {loading ? (
+        <section className="state-box">
+          <p className="state-title">아티클을 불러오는 중입니다.</p>
+          <p className="state-copy">최신 공식 아티클 목록을 준비하고 있습니다.</p>
+        </section>
+      ) : null}
+
+      {error ? (
+        <section className="state-box state-box-error">
+          <p className="state-title">목록을 불러오지 못했습니다.</p>
+          <p className="state-copy">{error}</p>
+        </section>
+      ) : null}
+
+      {!loading && !error && articles.length === 0 ? (
+        <section className="state-box">
+          <p className="state-title">아직 수집된 아티클이 없습니다.</p>
+          <p className="state-copy">
+            백엔드에서 아직 OpenAI 또는 Anthropic 공식 아티클을 가져오지 못했습니다.
+          </p>
+        </section>
+      ) : null}
+
+      {!loading && !error && articles.length > 0 && pageView === "articles" ? (
+        <section className="article-section">
+          <div className="section-head">
+            <div>
+              <p className="section-label">수집 목록</p>
+              <h2>최신 공식 아티클</h2>
+            </div>
+            <div className="filters">
+              <div className="filter-row" role="tablist" aria-label="제공처 필터">
+                <button
+                  type="button"
+                  className={providerFilter === "All" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setProviderFilter("All")}
+                >
+                  전체 ({articles.length})
+                </button>
+                <button
+                  type="button"
+                  className={providerFilter === "OpenAI" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setProviderFilter("OpenAI")}
+                >
+                  OpenAI ({openAiCount})
+                </button>
+                <button
+                  type="button"
+                  className={providerFilter === "Anthropic" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setProviderFilter("Anthropic")}
+                >
+                  Anthropic ({anthropicCount})
+                </button>
+              </div>
+              <div className="filter-row" role="tablist" aria-label="콘텐츠 유형 필터">
+                <button
+                  type="button"
+                  className={contentFilter === "All" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setContentFilter("All")}
+                >
+                  전체 유형 ({articles.length})
+                </button>
+                <button
+                  type="button"
+                  className={contentFilter === "Research" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setContentFilter("Research")}
+                >
+                  리서치 ({researchCount})
+                </button>
+                <button
+                  type="button"
+                  className={contentFilter === "News" ? "filter-chip is-active" : "filter-chip"}
+                  onClick={() => setContentFilter("News")}
+                >
+                  뉴스 ({newsCount})
+                </button>
+              </div>
+            </div>
           </div>
 
-          {loading ? <p className="state-copy">아티클을 불러오는 중입니다.</p> : null}
-          {error ? <p className="state-copy state-error">{error}</p> : null}
-          {!loading && !error && articles.length === 0 ? (
-            <p className="state-copy">
-              아직 선별된 아티클이 없습니다. 백엔드에서 다이제스트를 한 번 실행한 뒤
-              다시 확인해보세요.
-            </p>
-          ) : null}
+          {featuredArticle ? (
+            <article className="article-card article-card-featured" key={featuredArticle.url}>
+              <div className="meta-row">
+                <span className="provider-tag">{featuredArticle.provider}</span>
+                <span className="content-tag">{mapContentTypeLabel(featuredArticle.contentType)}</span>
+                <span className="source-badge">{featuredArticle.source}</span>
+                <span>{formatPublishedAt(featuredArticle.publishedAt)}</span>
+              </div>
 
-          <div className="article-grid">
-            {articles.map((article) => {
-              return (
-                <article className="article-card" key={article.id}>
-                  <div className="meta-row">
-                    <span>{article.source}</span>
-                    <span>{formatPublishedAt(article.publishedAt)}</span>
-                  </div>
-                  <h3>{article.title}</h3>
-                  <p className="summary">{article.summary}</p>
-                  <div className="tag-row">
-                    <span className="tag">{article.topic}</span>
-                    <span className="tag tag-muted">{article.level}</span>
-                  </div>
+              <div className="feature-layout">
+                <div className="feature-main">
+                  <p className="feature-label">대표 아티클</p>
+                  <h3>{featuredArticle.title}</h3>
+                </div>
+
+                <div className="feature-side">
                   <div className="card-actions">
                     <button
                       type="button"
-                      className={article.saved ? "save-button is-saved" : "save-button"}
-                      onClick={() => {
-                        void toggleSavedArticle(article);
-                      }}
+                      className={featuredArticle.liked ? "like-button is-active" : "like-button"}
+                      onClick={() => void toggleLike(featuredArticle)}
+                      disabled={likeBusyUrl === featuredArticle.url}
                     >
-                      {article.saved ? "저장됨" : "저장하기"}
+                      {featuredArticle.liked ? "좋아요 취소" : "좋아요"}
+                    </button>
+                    <a href={featuredArticle.url} target="_blank" rel="noreferrer">
+                      원문 보기
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </article>
+          ) : null}
+
+          {secondaryArticles.length > 0 ? (
+            <div className="article-list article-list-grid">
+              {secondaryArticles.map((article) => (
+                <article className="article-card" key={article.url}>
+                  <div className="meta-row">
+                    <span className="provider-tag">{article.provider}</span>
+                    <span className="content-tag">{mapContentTypeLabel(article.contentType)}</span>
+                    <span className="source-badge">{article.source}</span>
+                    <span>{formatPublishedAt(article.publishedAt)}</span>
+                  </div>
+
+                  <h3>{article.title}</h3>
+
+                  <div className="card-actions">
+                    <button
+                      type="button"
+                      className={article.liked ? "like-button is-active" : "like-button"}
+                      onClick={() => void toggleLike(article)}
+                      disabled={likeBusyUrl === article.url}
+                    >
+                      {article.liked ? "좋아요 취소" : "좋아요"}
                     </button>
                     <a href={article.url} target="_blank" rel="noreferrer">
                       원문 보기
                     </a>
                   </div>
                 </article>
-              );
-            })}
-          </div>
-        </div>
-
-        <aside className="panel saved-panel">
-          <div className="panel-header">
-            <div>
-              <p className="panel-kicker">Reading List</p>
-              <h2>저장 목록</h2>
-            </div>
-            <span className="count-pill">{savedArticles.length}</span>
-          </div>
-
-          {savedArticles.length === 0 ? (
-            <p className="state-copy">
-              저장한 아티클이 아직 없습니다. 오른쪽 목록에서 필요한 글을 담아보세요.
-            </p>
-          ) : (
-            <ul className="saved-list">
-              {savedArticles.map((article) => (
-                <li className="saved-item" key={article.id}>
-                  <div>
-                    <strong>{article.title}</strong>
-                    <p>
-                      {article.source} · {article.topic} · {article.level}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void toggleSavedArticle(article);
-                    }}
-                  >
-                    제거
-                  </button>
-                </li>
               ))}
-            </ul>
+            </div>
+          ) : null}
+
+          {visibleArticles.length === 0 ? (
+            <div className="state-box inline-state">
+              <p className="state-title">현재 필터에는 아티클이 없습니다.</p>
+              <p className="state-copy">OpenAI, Anthropic 또는 전체 보기로 바꿔보세요.</p>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
+
+      {!loading && !error && pageView === "liked" ? (
+        <section className="article-section liked-section">
+          <div className="section-head">
+            <div>
+              <p className="section-label">저장 목록</p>
+              <h2>좋아요한 아티클</h2>
+            </div>
+          </div>
+
+          {likedArticles.length === 0 ? (
+            <div className="state-box inline-state">
+              <p className="state-title">아직 좋아요한 아티클이 없습니다.</p>
+              <p className="state-copy">보관하고 싶은 글에 좋아요를 눌러 저장해보세요.</p>
+            </div>
+          ) : (
+            <div className="article-list article-list-grid">
+              {likedArticles.map((article) => (
+                <article className="article-card" key={`liked-${article.url}`}>
+                  <div className="meta-row">
+                    <span className="provider-tag">{article.provider}</span>
+                    <span className="content-tag">{mapContentTypeLabel(article.contentType)}</span>
+                    <span className="source-badge">{article.source}</span>
+                    <span>{formatPublishedAt(article.publishedAt)}</span>
+                  </div>
+
+                  <h3>{article.title}</h3>
+
+                  <div className="card-actions">
+                    <button
+                      type="button"
+                      className="like-button is-active"
+                      onClick={() => void toggleLike(article)}
+                      disabled={likeBusyUrl === article.url}
+                    >
+                      좋아요 취소
+                    </button>
+                    <a href={article.url} target="_blank" rel="noreferrer">
+                      원문 보기
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
           )}
-        </aside>
-      </section>
+        </section>
+      ) : null}
     </main>
   );
 }
 
+function mapContentTypeLabel(contentType: ContentFilter) {
+  if (contentType === "Research") {
+    return "리서치";
+  }
+
+  if (contentType === "News") {
+    return "뉴스";
+  }
+
+  return "전체";
+}
+
 function formatPublishedAt(value: string | null) {
   if (!value) {
-    return "발행일 없음";
+    return "날짜 없음";
   }
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "발행일 없음";
+    return "날짜 없음";
   }
 
   return new Intl.DateTimeFormat("ko-KR", {
-    month: "short",
+    year: "numeric",
+    month: "long",
     day: "numeric",
   }).format(date);
 }
