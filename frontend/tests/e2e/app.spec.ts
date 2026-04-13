@@ -83,11 +83,11 @@ test("shows the collected official article list", async ({ page }) => {
 
   const collectedSection = page.locator(".article-section");
 
-  await expect(page.getByRole("heading", { name: "Official AI articles, collected in one place." })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Latest official articles" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "공식 AI 아티클만 한곳에 모았습니다." })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "최신 공식 아티클" })).toBeVisible();
   await expect(collectedSection.getByText("OpenAI Research")).toBeVisible();
   await expect(collectedSection.getByText("Anthropic News").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Liked articles (1)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "좋아요한 아티클 (1)" })).toBeVisible();
 });
 
 test("filters the list by provider", async ({ page }) => {
@@ -104,7 +104,7 @@ test("filters the list by content type", async ({ page }) => {
   await mockArticleEndpoints(page);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "News (1)" }).click();
+  await page.getByRole("button", { name: "뉴스 (1)" }).click();
 
   await expect(page.locator(".article-section").getByText("How AI is transforming work at Anthropic")).toBeVisible();
   await expect(page.getByText("How we monitor internal coding agents for misalignment")).toHaveCount(0);
@@ -116,8 +116,8 @@ test("updates filter counts based on the other active filter", async ({ page }) 
   await page.goto("/");
   await page.getByRole("button", { name: "Anthropic (1)" }).click();
 
-  await expect(page.getByRole("button", { name: "Research (0)" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "News (1)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "리서치 (0)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "뉴스 (1)" })).toBeVisible();
 });
 
 test("shows an error message when article loading fails", async ({ page }) => {
@@ -138,7 +138,7 @@ test("shows an error message when article loading fails", async ({ page }) => {
 
   await page.goto("/");
 
-  await expect(page.getByText("Failed to load articles: 500")).toBeVisible();
+  await expect(page.getByText("아티클 목록을 불러오지 못했습니다: 500")).toBeVisible();
 });
 
 test("shows an empty state when no articles exist", async ({ page }) => {
@@ -159,27 +159,27 @@ test("shows an empty state when no articles exist", async ({ page }) => {
 
   await page.goto("/");
 
-  await expect(page.getByText("No articles collected yet.")).toBeVisible();
+  await expect(page.getByText("아직 수집된 아티클이 없습니다.")).toBeVisible();
 });
 
 test("likes an article and shows it in the liked section", async ({ page }) => {
   await mockArticleEndpoints(page);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Like" }).first().click();
-  await page.getByRole("button", { name: /Liked articles \(\d+\)/ }).click();
+  await page.getByRole("button", { name: "좋아요" }).first().click();
+  await page.getByRole("button", { name: /좋아요한 아티클 \(\d+\)/ }).click();
 
-  await expect(page.getByRole("heading", { name: "Liked articles" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Unlike" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "좋아요한 아티클" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "좋아요 취소" }).first()).toBeVisible();
 });
 
 test("switches to the liked articles page", async ({ page }) => {
   await mockArticleEndpoints(page);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Liked articles (1)" }).click();
+  await page.getByRole("button", { name: "좋아요한 아티클 (1)" }).click();
 
-  await expect(page.getByRole("heading", { name: "Liked articles" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "좋아요한 아티클" })).toBeVisible();
   await expect(page.getByText("How AI is transforming work at Anthropic")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Latest official articles" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "최신 공식 아티클" })).toHaveCount(0);
 });

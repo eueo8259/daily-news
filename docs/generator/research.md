@@ -1,67 +1,156 @@
 # Generator Research
 
-## Current Product Goal
-- Collect official OpenAI and Anthropic articles.
-- Return only articles from roughly the last 6 months.
-- Persist liked articles in MySQL.
-- Show the live article list and the liked article list in the frontend.
+## Goal Of This Research
+- Re-describe the current project from the actual `develop` branch codebase.
+- Avoid describing an intended future shape as if it already exists.
+- Use this document as the source of truth for rewriting `README.md`.
 
-## Why This Shape Fits Better
-- The main feed stays live and avoids mixing old accumulated DB data into the reading list.
-- Persistence is limited to actual user intent: liked articles.
-- The 6-month boundary keeps the feed closer to current material without needing deep archive crawling.
-- The UI is now split into two user-facing views:
-  - `All articles`
-  - `Liked articles`
-  so the collected feed and the saved list are no longer mixed into one section.
+## Current Product Shape
+- The project is an AI article reading board focused on:
+  - a live collected article list
+  - a liked-article list stored in MySQL
+- The frontend is no longer a simple single list.
+- The user can:
+  - browse collected articles
+  - filter by provider (`OpenAI`, `Anthropic`)
+  - filter by content type (`Research`, `News`)
+  - like/unlike articles
+  - switch between `All articles` and `Liked articles`
 
-## Current Backend Shape
+## What The Backend Actually Does
+
+### API surface
 - [ArticleController.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/api/ArticleController.java)
-  - exposes `GET /api/articles`
-  - exposes `GET /api/articles/liked`
-  - exposes `POST /api/articles/liked`
-  - exposes `DELETE /api/articles/liked`
-- [OfficialArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/OfficialArticleService.java)
-  - collects, normalizes, deduplicates, filters to the last 6 months, and sorts official articles
-  - uses `publishedAt` from the collector first, then falls back to parsing English/Korean dates from article titles when needed
-- [LikedArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticleService.java)
-  - persists liked article metadata to MySQL
-- [LikedArticle.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticle.java)
-  - stores liked article rows
+  - `GET /api/articles`
+    - returns collected article cards
+    - includes `liked` state for each article
+  - `GET /api/articles/liked`
+    - returns liked articles from MySQL
+  - `POST /api/articles/liked`
+    - stores liked article metadata
+  - `DELETE /api/articles/liked?url=...`
+    - removes a liked article
+
+### Collection flow
 - [RssCollector.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/rss/RssCollector.java)
-  - dispatches official source collection
+  - loops over configured feeds
+  - delegates every source to [OfficialHtmlCollector.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/rss/OfficialHtmlCollector.java)
 - [OfficialHtmlCollector.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/rss/OfficialHtmlCollector.java)
-  - parses OpenAI and Anthropic HTML pages
-  - currently focuses on research/news article links rather than general docs/guides pages
+  - fetches HTML pages through `RestClient`
+  - extracts anchor tags and nearby date context
+  - only accepts article URLs on:
+    - `openai.com`
+    - `anthropic.com`
+  - classifies supported article paths into:
+    - OpenAI Research
+    - OpenAI News
+    - Anthropic Research
+    - Anthropic News
 
-## Persistence Boundary
-- Collected articles are not stored in MySQL.
-- Only liked articles are stored in MySQL.
-- This keeps the collector stateless while still giving users a durable saved list.
+### Effective source boundary
+- Even though [application.yml](C:/ai-daily-news/backend/ai-daily-news/src/main/resources/application.yml) still contains older feed entries such as:
+  - GitHub Blog
+  - Hugging Face Blog
+  - Simon Willison
+  - Latent Space
+- the current collector implementation does **not** actually use them.
+- Reason:
+  - `OfficialHtmlCollector` explicitly skips unsupported hosts and only processes OpenAI / Anthropic pages.
+- Therefore the **effective runtime source boundary** is:
+  - OpenAI
+  - Anthropic
 
-## Date Boundary
-- The feed keeps only articles whose resolved `publishedAt` is within roughly the last 6 months.
-- `publishedAt` can come from:
-  - HTML date metadata near the article link
-  - English date text inside the article title
-  - Korean date text inside the article title
-- If no usable date can be resolved, the article is currently excluded from the live list.
+### Article normalization
+- [OfficialArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/OfficialArticleService.java)
+  - deduplicates by URL
+  - trims/normalizes title and summary
+  - infers `provider`
+    - `OpenAI`
+    - `Anthropic`
+  - infers `contentType`
+    - `Research`
+    - `News`
+  - filters to articles within roughly the last 6 months
+  - falls back to date parsing from title text if direct date metadata is missing
 
-## Current Frontend Shape
+## What Is Stored In MySQL
+- [LikedArticle.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticle.java)
+- [LikedArticleRepository.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticleRepository.java)
+- [LikedArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticleService.java)
+
+Current persistence boundary:
+- collected live articles are **not** stored as the primary feed source
+- only liked articles are persisted
+
+This means the current service model is:
+- live collection on request
+- durable liked list in MySQL
+
+## What The Frontend Actually Does
 - [App.tsx](C:/ai-daily-news/frontend/src/App.tsx)
-  - loads `/api/articles` and `/api/articles/liked`
-  - renders an `All articles` view
-  - renders a separate `Liked articles` view
-  - supports like/unlike
-  - keeps provider/content filters on the live article view
+  - loads:
+    - `/api/articles`
+    - `/api/articles/liked`
+  - presents two views:
+    - `All articles`
+    - `Liked articles`
+  - exposes filters:
+    - provider filter
+    - content type filter
+  - supports `Like` / `Unlike`
+  - highlights the first visible article as a lead card
 
-## Known Current Limitation
-- Title extraction is still imperfect for some research/news cards.
-- Some titles include extra category or date text from the source card.
-- This does not block the main flow, but it is still a quality issue worth a later cleanup pass.
+### UI structure
+- hero panel
+- top-level tabs for article view vs liked view
+- provider/content filters
+- featured lead article
+- grid of remaining article cards
 
-## Runtime Model
-- MySQL: `docker compose up -d mysql`
-- Local secrets: `.env` copied from `.env.example`
-- Backend: `.\gradlew.bat bootRun` after loading `.env`
-- Frontend: `npm.cmd run dev`
+## Important Reality Check
+- The project is **not** currently “all AI articles from many public sources”.
+- The project is also **not** currently “a pure day-based saved digest product only”.
+- The actual current implementation is:
+  - an OpenAI / Anthropic article board
+  - using HTML-based collection
+  - filtered to roughly the last 6 months
+  - with MySQL-backed liked persistence
+
+## Mismatches / Technical Debt
+
+### 1. Config still carries legacy feed entries
+- [application.yml](C:/ai-daily-news/backend/ai-daily-news/src/main/resources/application.yml) still lists several older feeds.
+- But the effective collector only supports OpenAI / Anthropic hosts.
+- So the config and runtime behavior are not fully aligned.
+
+### 2. Legacy digest-oriented configuration remains
+- `app.discord.webhook-url`
+- `app.digest.cron`
+- `app.digest.zone`
+- These settings exist in config, but the current main user-facing flow is centered on `/api/articles` and liked articles.
+
+### 3. Title quality is still imperfect
+- Some collected titles still include extra metadata or card noise.
+- This is a presentation-quality issue, not the main architecture.
+
+## Runtime Model On Current Develop
+- MySQL:
+  - `docker compose up -d mysql`
+- Backend:
+  - `cd backend/ai-daily-news`
+  - set `DB_PORT=3307` if using the local compose setup
+  - `.\gradlew.bat bootRun`
+- Frontend:
+  - `cd frontend`
+  - `npm.cmd run dev`
+
+## README Rewrite Guidance
+The README should describe the project as:
+- an AI article curation / reading board
+- focused on OpenAI and Anthropic content
+- with live article collection plus liked persistence
+
+The README should **not** claim:
+- that many external educational blogs are actively used in the current runtime
+- that the product is strictly “daily only” if the actual feed logic is now 6-month recency based
+- that the architecture is cleaner or more finalized than the current code really is

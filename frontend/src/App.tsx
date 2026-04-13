@@ -39,10 +39,11 @@ function App() {
         ]);
 
         if (!articlesResponse.ok) {
-          throw new Error(`Failed to load articles: ${articlesResponse.status}`);
+          throw new Error(`아티클 목록을 불러오지 못했습니다: ${articlesResponse.status}`);
         }
+
         if (!likedResponse.ok) {
-          throw new Error(`Failed to load liked articles: ${likedResponse.status}`);
+          throw new Error(`좋아요한 아티클을 불러오지 못했습니다: ${likedResponse.status}`);
         }
 
         const articleData = (await articlesResponse.json()) as Article[];
@@ -51,9 +52,7 @@ function App() {
         setLikedArticles(likedArticleData.map((article) => ({ ...article, liked: true })));
       } catch (caughtError) {
         const message =
-          caughtError instanceof Error
-            ? caughtError.message
-            : "We could not load the article list.";
+          caughtError instanceof Error ? caughtError.message : "아티클 목록을 불러오지 못했습니다.";
         setError(message);
       } finally {
         setLoading(false);
@@ -94,8 +93,9 @@ function App() {
           `${apiBaseUrl}/api/articles/liked?url=${encodeURIComponent(article.url)}`,
           { method: "DELETE" },
         );
+
         if (!response.ok) {
-          throw new Error(`Failed to remove like: ${response.status}`);
+          throw new Error(`좋아요를 취소하지 못했습니다: ${response.status}`);
         }
 
         setArticles((current) =>
@@ -124,7 +124,7 @@ function App() {
       });
 
       if (!response.ok) {
-        throw new Error(`Failed to save like: ${response.status}`);
+        throw new Error(`좋아요를 저장하지 못했습니다: ${response.status}`);
       }
 
       const likedArticle = (await response.json()) as Article;
@@ -141,7 +141,7 @@ function App() {
       });
     } catch (caughtError) {
       const message =
-        caughtError instanceof Error ? caughtError.message : "We could not update the liked articles.";
+        caughtError instanceof Error ? caughtError.message : "좋아요 목록을 업데이트하지 못했습니다.";
       setError(message);
     } finally {
       setLikeBusyUrl(null);
@@ -154,84 +154,53 @@ function App() {
         <div className="hero-panel">
           <div className="hero-copy">
             <p className="eyebrow">AI Daily News</p>
-            <h1>Official AI articles, collected in one place.</h1>
-            <p className="deck">
-              A reading desk for recent OpenAI and Anthropic research and news, with a saved list
-              you can keep and revisit later.
-            </p>
-          </div>
-
-          <div className="hero-aside">
-            <div className="stats-card">
-              <p className="stats-label">Today&apos;s board</p>
-              <div className="stats-grid">
-                <div>
-                  <strong>{visibleArticles.length}</strong>
-                  <span>in view</span>
-                </div>
-                <div>
-                  <strong>{likedArticles.length}</strong>
-                  <span>liked</span>
-                </div>
-                <div>
-                  <strong>{researchCount}</strong>
-                  <span>research</span>
-                </div>
-              </div>
-              <p className="stats-meta">Updated {formatIssueDate()} · News {newsCount}</p>
-            </div>
-
-            <div className="edition-card">
-              <p className="section-label">Source split</p>
-              <div className="edition-row">
-                <span>OpenAI</span>
-                <strong>{openAiCount}</strong>
-              </div>
-              <div className="edition-row">
-                <span>Anthropic</span>
-                <strong>{anthropicCount}</strong>
-              </div>
+            <div className="hero-body">
+              <h1>공식 AI 아티클만 한곳에 모았습니다.</h1>
+              <p className="deck">
+                OpenAI와 Anthropic의 리서치와 뉴스를 모아 보고, 마음에 드는 글은 좋아요로
+                저장해 다시 확인할 수 있는 읽기 보드입니다.
+              </p>
             </div>
           </div>
         </div>
       </header>
 
-      <nav className="page-tabs" aria-label="Article views">
+      <nav className="page-tabs" aria-label="아티클 보기 방식">
         <button
           type="button"
           className={pageView === "articles" ? "page-tab is-active" : "page-tab"}
           onClick={() => setPageView("articles")}
         >
-          All articles
+          전체 아티클
         </button>
         <button
           type="button"
           className={pageView === "liked" ? "page-tab is-active" : "page-tab"}
           onClick={() => setPageView("liked")}
         >
-          Liked articles ({likedArticles.length})
+          좋아요한 아티클 ({likedArticles.length})
         </button>
       </nav>
 
       {loading ? (
         <section className="state-box">
-          <p className="state-title">Loading articles.</p>
-          <p className="state-copy">The latest official articles are being prepared.</p>
+          <p className="state-title">아티클을 불러오는 중입니다.</p>
+          <p className="state-copy">최신 공식 아티클 목록을 준비하고 있습니다.</p>
         </section>
       ) : null}
 
       {error ? (
         <section className="state-box state-box-error">
-          <p className="state-title">The list could not be loaded.</p>
+          <p className="state-title">목록을 불러오지 못했습니다.</p>
           <p className="state-copy">{error}</p>
         </section>
       ) : null}
 
       {!loading && !error && articles.length === 0 ? (
         <section className="state-box">
-          <p className="state-title">No articles collected yet.</p>
+          <p className="state-title">아직 수집된 아티클이 없습니다.</p>
           <p className="state-copy">
-            The backend has not returned any official OpenAI or Anthropic articles yet.
+            백엔드에서 아직 OpenAI 또는 Anthropic 공식 아티클을 가져오지 못했습니다.
           </p>
         </section>
       ) : null}
@@ -240,17 +209,17 @@ function App() {
         <section className="article-section">
           <div className="section-head">
             <div>
-              <p className="section-label">Collected list</p>
-              <h2>Latest official articles</h2>
+              <p className="section-label">수집 목록</p>
+              <h2>최신 공식 아티클</h2>
             </div>
             <div className="filters">
-              <div className="filter-row" role="tablist" aria-label="Provider filter">
+              <div className="filter-row" role="tablist" aria-label="제공처 필터">
                 <button
                   type="button"
                   className={providerFilter === "All" ? "filter-chip is-active" : "filter-chip"}
                   onClick={() => setProviderFilter("All")}
                 >
-                  All ({articles.length})
+                  전체 ({articles.length})
                 </button>
                 <button
                   type="button"
@@ -267,27 +236,27 @@ function App() {
                   Anthropic ({anthropicCount})
                 </button>
               </div>
-              <div className="filter-row" role="tablist" aria-label="Content type filter">
+              <div className="filter-row" role="tablist" aria-label="콘텐츠 유형 필터">
                 <button
                   type="button"
                   className={contentFilter === "All" ? "filter-chip is-active" : "filter-chip"}
                   onClick={() => setContentFilter("All")}
                 >
-                  All types ({articles.length})
+                  전체 유형 ({articles.length})
                 </button>
                 <button
                   type="button"
                   className={contentFilter === "Research" ? "filter-chip is-active" : "filter-chip"}
                   onClick={() => setContentFilter("Research")}
                 >
-                  Research ({researchCount})
+                  리서치 ({researchCount})
                 </button>
                 <button
                   type="button"
                   className={contentFilter === "News" ? "filter-chip is-active" : "filter-chip"}
                   onClick={() => setContentFilter("News")}
                 >
-                  News ({newsCount})
+                  뉴스 ({newsCount})
                 </button>
               </div>
             </div>
@@ -297,19 +266,18 @@ function App() {
             <article className="article-card article-card-featured" key={featuredArticle.url}>
               <div className="meta-row">
                 <span className="provider-tag">{featuredArticle.provider}</span>
-                <span className="content-tag">{featuredArticle.contentType}</span>
+                <span className="content-tag">{mapContentTypeLabel(featuredArticle.contentType)}</span>
                 <span className="source-badge">{featuredArticle.source}</span>
                 <span>{formatPublishedAt(featuredArticle.publishedAt)}</span>
               </div>
 
               <div className="feature-layout">
-                <div>
-                  <p className="feature-label">Lead article</p>
+                <div className="feature-main">
+                  <p className="feature-label">대표 아티클</p>
                   <h3>{featuredArticle.title}</h3>
                 </div>
 
                 <div className="feature-side">
-                  <p className="summary">{featuredArticle.summary}</p>
                   <div className="card-actions">
                     <button
                       type="button"
@@ -317,10 +285,10 @@ function App() {
                       onClick={() => void toggleLike(featuredArticle)}
                       disabled={likeBusyUrl === featuredArticle.url}
                     >
-                      {featuredArticle.liked ? "Unlike" : "Like"}
+                      {featuredArticle.liked ? "좋아요 취소" : "좋아요"}
                     </button>
                     <a href={featuredArticle.url} target="_blank" rel="noreferrer">
-                      Read official document
+                      원문 보기
                     </a>
                   </div>
                 </div>
@@ -334,13 +302,12 @@ function App() {
                 <article className="article-card" key={article.url}>
                   <div className="meta-row">
                     <span className="provider-tag">{article.provider}</span>
-                    <span className="content-tag">{article.contentType}</span>
+                    <span className="content-tag">{mapContentTypeLabel(article.contentType)}</span>
                     <span className="source-badge">{article.source}</span>
                     <span>{formatPublishedAt(article.publishedAt)}</span>
                   </div>
 
                   <h3>{article.title}</h3>
-                  <p className="summary">{article.summary}</p>
 
                   <div className="card-actions">
                     <button
@@ -349,10 +316,10 @@ function App() {
                       onClick={() => void toggleLike(article)}
                       disabled={likeBusyUrl === article.url}
                     >
-                      {article.liked ? "Unlike" : "Like"}
+                      {article.liked ? "좋아요 취소" : "좋아요"}
                     </button>
                     <a href={article.url} target="_blank" rel="noreferrer">
-                      Read official document
+                      원문 보기
                     </a>
                   </div>
                 </article>
@@ -362,8 +329,8 @@ function App() {
 
           {visibleArticles.length === 0 ? (
             <div className="state-box inline-state">
-              <p className="state-title">No articles in this filter.</p>
-              <p className="state-copy">Try switching between OpenAI, Anthropic, or the full list.</p>
+              <p className="state-title">현재 필터에는 아티클이 없습니다.</p>
+              <p className="state-copy">OpenAI, Anthropic 또는 전체 보기로 바꿔보세요.</p>
             </div>
           ) : null}
         </section>
@@ -373,15 +340,15 @@ function App() {
         <section className="article-section liked-section">
           <div className="section-head">
             <div>
-              <p className="section-label">Saved list</p>
-              <h2>Liked articles</h2>
+              <p className="section-label">저장 목록</p>
+              <h2>좋아요한 아티클</h2>
             </div>
           </div>
 
           {likedArticles.length === 0 ? (
             <div className="state-box inline-state">
-              <p className="state-title">No liked articles yet.</p>
-              <p className="state-copy">Use the like button on any article you want to keep.</p>
+              <p className="state-title">아직 좋아요한 아티클이 없습니다.</p>
+              <p className="state-copy">보관하고 싶은 글에 좋아요를 눌러 저장해보세요.</p>
             </div>
           ) : (
             <div className="article-list article-list-grid">
@@ -389,13 +356,12 @@ function App() {
                 <article className="article-card" key={`liked-${article.url}`}>
                   <div className="meta-row">
                     <span className="provider-tag">{article.provider}</span>
-                    <span className="content-tag">{article.contentType}</span>
+                    <span className="content-tag">{mapContentTypeLabel(article.contentType)}</span>
                     <span className="source-badge">{article.source}</span>
                     <span>{formatPublishedAt(article.publishedAt)}</span>
                   </div>
 
                   <h3>{article.title}</h3>
-                  <p className="summary">{article.summary}</p>
 
                   <div className="card-actions">
                     <button
@@ -404,10 +370,10 @@ function App() {
                       onClick={() => void toggleLike(article)}
                       disabled={likeBusyUrl === article.url}
                     >
-                      Unlike
+                      좋아요 취소
                     </button>
                     <a href={article.url} target="_blank" rel="noreferrer">
-                      Read official document
+                      원문 보기
                     </a>
                   </div>
                 </article>
@@ -420,28 +386,33 @@ function App() {
   );
 }
 
+function mapContentTypeLabel(contentType: ContentFilter) {
+  if (contentType === "Research") {
+    return "리서치";
+  }
+
+  if (contentType === "News") {
+    return "뉴스";
+  }
+
+  return "전체";
+}
+
 function formatPublishedAt(value: string | null) {
   if (!value) {
-    return "No date";
+    return "날짜 없음";
   }
 
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
-    return "No date";
+    return "날짜 없음";
   }
 
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
+  return new Intl.DateTimeFormat("ko-KR", {
+    year: "numeric",
+    month: "long",
     day: "numeric",
   }).format(date);
-}
-
-function formatIssueDate() {
-  return new Intl.DateTimeFormat("en-US", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  }).format(new Date());
 }
 
 export default App;
