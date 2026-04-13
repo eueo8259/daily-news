@@ -18,9 +18,9 @@
   - [LikedArticleRepository.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticleRepository.java)
   - [LikedArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticleService.java)
   - [application.yml](C:/ai-daily-news/backend/ai-daily-news/src/main/resources/application.yml)
-    - MySQL datasource restored for liked persistence
+    - MySQL datasource restored for liked persistence without tracked credentials
   - [docker-compose.yml](C:/ai-daily-news/docker-compose.yml)
-    - local MySQL runtime added back
+    - local MySQL runtime added back with `.env`-driven credentials
 - Frontend:
   - [App.tsx](C:/ai-daily-news/frontend/src/App.tsx)
     - separates `All articles` and `Liked articles`
@@ -45,6 +45,9 @@
   - `docker compose up -d mysql`
   - confirmed healthy in local runtime
   - `docker compose ps` shows `ai-daily-news-mysql` healthy on `3307`
+- Local secrets:
+  - runtime now expects `.env` copied from `.env.example`
+  - tracked files no longer carry concrete MySQL usernames or passwords
 - Backend runtime:
   - `GET http://127.0.0.1:8080/api/articles`
   - confirmed non-empty JSON response after the date-parsing fix

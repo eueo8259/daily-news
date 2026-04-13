@@ -20,16 +20,20 @@ Run the backend and frontend for the current repository and return the URL the u
 - MySQL is required for liked-article persistence.
 - Backend collects official OpenAI and Anthropic articles on request.
 - Frontend needs both `/api/articles` and `/api/articles/liked`.
+- Local secrets must come from `.env`, not from tracked files.
 
 ## Standard Flow
-1. Check whether MySQL is already running.
-2. If MySQL is not running, start it from the repository root with `docker compose up -d mysql`.
-3. Check whether backend `8080` is already responding.
-4. If backend is not running, start `backend/ai-daily-news` with `.\gradlew.bat bootRun`.
-5. Check whether frontend `5173` is already responding.
-6. If frontend is not running, start `frontend` with `npm.cmd run dev`.
-7. Confirm all URLs respond.
-8. Return the frontend URL first.
+1. Confirm `.env` exists in the repository root.
+2. If `.env` is missing, stop and tell the user to create it from `.env.example`.
+3. Check whether MySQL is already running.
+4. If MySQL is not running, start it from the repository root with `docker compose up -d mysql`.
+5. Load `.env` into the shell before starting the backend.
+6. Check whether backend `8080` is already responding.
+7. If backend is not running, start `backend/ai-daily-news` with `.\gradlew.bat bootRun`.
+8. Check whether frontend `5173` is already responding.
+9. If frontend is not running, start `frontend` with `npm.cmd run dev`.
+10. Confirm all URLs respond.
+11. Return the frontend URL first.
 
 ## Default Commands
 - MySQL:

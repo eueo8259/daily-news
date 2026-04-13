@@ -11,20 +11,26 @@
 
 ## Database
 - workdir: repository root
+- local secret file:
+  - copy `.env.example` to `.env`
+  - set local-only MySQL credentials in `.env`
 - start:
   - `docker compose up -d mysql`
-- default connection:
+- local connection shape:
   - host: `127.0.0.1`
-  - port: `3307`
-  - database: `ai_daily_news`
-  - username: `root`
-  - password: `root`
+  - port: `.env` -> `MYSQL_PORT`
+  - database: `.env` -> `MYSQL_DATABASE`
+  - username: `.env` -> `MYSQL_USERNAME`
+  - password: `.env` -> `MYSQL_PASSWORD`
 
 ## Backend
 - workdir: `backend/ai-daily-news`
 - test/build:
   - `.\gradlew.bat test build`
 - local run:
+  - load `.env` into the shell first
+  - PowerShell example:
+    - `Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item -Path \"Env:$name\" -Value $value }`
   - `.\gradlew.bat bootRun`
 
 ## Frontend
@@ -54,6 +60,7 @@
 ## Real Smoke Notes
 - `npm.cmd run test:e2e:real` uses [run-real-e2e.ps1](C:/ai-daily-news/scripts/run-real-e2e.ps1).
 - The script:
+  - requires `.env`
   - starts Docker Desktop when the daemon is unavailable
   - runs `docker compose up -d mysql`
   - waits for MySQL health

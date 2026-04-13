@@ -6,6 +6,36 @@ $backendRoot = Join-Path $repoRoot "backend\\ai-daily-news"
 $backendUrl = "http://127.0.0.1:8080/api/articles"
 $likedUrl = "http://127.0.0.1:8080/api/articles/liked"
 $dockerDesktop = "C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe"
+$dotenvPath = Join-Path $repoRoot ".env"
+
+function Import-DotEnv {
+  param(
+    [Parameter(Mandatory = $true)]
+    [string]$Path
+  )
+
+  if (-not (Test-Path $Path)) {
+    throw ".env file is required. Copy .env.example to .env and set local MySQL credentials before running real E2E."
+  }
+
+  Get-Content $Path | ForEach-Object {
+    $line = $_.Trim()
+    if (-not $line -or $line.StartsWith("#")) {
+      return
+    }
+
+    $parts = $line -split "=", 2
+    if ($parts.Length -ne 2) {
+      return
+    }
+
+    $name = $parts[0].Trim()
+    $value = $parts[1].Trim()
+    if ($name) {
+      Set-Item -Path "Env:$name" -Value $value
+    }
+  }
+}
 
 function Test-DockerReady {
   try {
@@ -31,6 +61,8 @@ function Test-HttpOk {
 }
 
 Write-Host "Ensuring MySQL is running..."
+Import-DotEnv -Path $dotenvPath
+
 if (-not (Test-DockerReady)) {
   if (-not (Test-Path $dockerDesktop)) {
     throw "Docker Desktop is not available at the expected path."

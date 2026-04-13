@@ -62,5 +62,6 @@
 
 ## Runtime Model
 - MySQL: `docker compose up -d mysql`
-- Backend: `.\gradlew.bat bootRun`
+- Local secrets: `.env` copied from `.env.example`
+- Backend: `.\gradlew.bat bootRun` after loading `.env`
 - Frontend: `npm.cmd run dev`
