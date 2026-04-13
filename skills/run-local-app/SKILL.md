@@ -17,19 +17,24 @@ Run the backend and frontend for the current repository and return the URL the u
 4. Optional local tool paths: [C:/ai-daily-news/.local/tool-paths.md](C:/ai-daily-news/.local/tool-paths.md)
 
 ## Current Runtime Model
-- No database is required for the current article flow.
-- Backend collects official OpenAI and Anthropic documents on request.
-- Frontend only needs the backend `/api/articles` endpoint.
+- MySQL is required for liked-article persistence.
+- Backend collects official OpenAI and Anthropic articles on request.
+- Frontend needs both `/api/articles` and `/api/articles/liked`.
 
 ## Standard Flow
-1. Check whether backend `8080` is already responding.
-2. If backend is not running, start `backend/ai-daily-news` with `.\gradlew.bat bootRun`.
-3. Check whether frontend `5173` is already responding.
-4. If frontend is not running, start `frontend` with `npm.cmd run dev`.
-5. Confirm both URLs respond.
-6. Return the frontend URL first.
+1. Check whether MySQL is already running.
+2. If MySQL is not running, start it from the repository root with `docker compose up -d mysql`.
+3. Check whether backend `8080` is already responding.
+4. If backend is not running, start `backend/ai-daily-news` with `.\gradlew.bat bootRun`.
+5. Check whether frontend `5173` is already responding.
+6. If frontend is not running, start `frontend` with `npm.cmd run dev`.
+7. Confirm all URLs respond.
+8. Return the frontend URL first.
 
 ## Default Commands
+- MySQL:
+  - workdir: repository root
+  - command: `docker compose up -d mysql`
 - Backend:
   - workdir: `backend/ai-daily-news`
   - command: `.\gradlew.bat bootRun`
@@ -38,8 +43,11 @@ Run the backend and frontend for the current repository and return the URL the u
   - command: `npm.cmd run dev`
 
 ## Verification Targets
+- MySQL:
+  - `docker compose ps`
 - Backend health:
   - `http://127.0.0.1:8080/api/articles`
+  - `http://127.0.0.1:8080/api/articles/liked`
 - Frontend:
   - `http://127.0.0.1:5173`
 
@@ -49,6 +57,6 @@ Run the backend and frontend for the current repository and return the URL the u
   - [http://127.0.0.1:5173](http://127.0.0.1:5173)
 
 ## Failure Handling
+- If MySQL fails, report the MySQL failure point and stop.
 - If backend fails, report the backend failure point and stop.
 - If frontend fails, report the frontend failure point and stop.
-- Do not mention MySQL or Docker unless the user explicitly asks about old runtime history.

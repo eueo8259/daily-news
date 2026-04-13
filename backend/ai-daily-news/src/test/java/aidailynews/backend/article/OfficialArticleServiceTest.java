@@ -5,6 +5,9 @@ import static org.mockito.Mockito.when;
 
 import aidailynews.backend.rss.RssArticle;
 import aidailynews.backend.rss.RssCollector;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.time.OffsetDateTime;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -15,17 +18,22 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class OfficialArticleServiceTest {
 
+    private static final Clock FIXED_CLOCK = Clock.fixed(
+            Instant.parse("2026-04-13T00:00:00Z"),
+            ZoneId.of("Asia/Seoul")
+    );
+
     @Mock
     private RssCollector rssCollector;
 
     @Test
     void returnsDeduplicatedArticlesSortedByPublishedDateDesc() {
-        OfficialArticleService service = new OfficialArticleService(rssCollector);
+        OfficialArticleService service = new OfficialArticleService(rssCollector, FIXED_CLOCK);
 
         when(rssCollector.collect()).thenReturn(List.of(
-                new RssArticle("OpenAI API Changelog", "Older title", "https://example.com/older", "older", OffsetDateTime.parse("2026-04-08T10:00:00Z")),
-                new RssArticle("Anthropic API Release Notes", "Newer title", "https://example.com/newer", "newer", OffsetDateTime.parse("2026-04-09T10:00:00Z")),
-                new RssArticle("OpenAI API Changelog", "Duplicate newer", "https://example.com/newer", "duplicate", OffsetDateTime.parse("2026-04-09T10:00:00Z"))
+                new RssArticle("OpenAI News", "Older title", "https://example.com/older", "older", OffsetDateTime.parse("2026-04-08T10:00:00Z")),
+                new RssArticle("Anthropic News", "Newer title", "https://example.com/newer", "newer", OffsetDateTime.parse("2026-04-09T10:00:00Z")),
+                new RssArticle("OpenAI News", "Duplicate newer", "https://example.com/newer", "duplicate", OffsetDateTime.parse("2026-04-09T10:00:00Z"))
         ));
 
         List<OfficialArticleService.OfficialArticle> articles = service.fetchArticles();
@@ -39,17 +47,17 @@ class OfficialArticleServiceTest {
 
     @Test
     void sanitizesMissingSummaryAndSourceName() {
-        OfficialArticleService service = new OfficialArticleService(rssCollector);
+        OfficialArticleService service = new OfficialArticleService(rssCollector, FIXED_CLOCK);
 
         when(rssCollector.collect()).thenReturn(List.of(
-                new RssArticle(null, null, "https://example.com/article", null, null)
+                new RssArticle(null, null, "https://example.com/article", null, OffsetDateTime.parse("2026-04-10T00:00:00Z"))
         ));
 
         List<OfficialArticleService.OfficialArticle> articles = service.fetchArticles();
 
         assertThat(articles).singleElement()
                 .satisfies(article -> {
-                    assertThat(article.source()).isEqualTo("Official docs");
+                    assertThat(article.source()).isEqualTo("Official article");
                     assertThat(article.provider()).isEqualTo("OpenAI");
                     assertThat(article.contentType()).isEqualTo("News");
                     assertThat(article.title()).isEqualTo("Untitled");
@@ -59,7 +67,7 @@ class OfficialArticleServiceTest {
 
     @Test
     void classifiesResearchUrlsSeparately() {
-        OfficialArticleService service = new OfficialArticleService(rssCollector);
+        OfficialArticleService service = new OfficialArticleService(rssCollector, FIXED_CLOCK);
 
         when(rssCollector.collect()).thenReturn(List.of(
                 new RssArticle("OpenAI Research", "Research post", "https://openai.com/ko-KR/news/research/some-post/", "post", OffsetDateTime.now())
@@ -72,7 +80,7 @@ class OfficialArticleServiceTest {
 
     @Test
     void truncatesVeryLongSummary() {
-        OfficialArticleService service = new OfficialArticleService(rssCollector);
+        OfficialArticleService service = new OfficialArticleService(rssCollector, FIXED_CLOCK);
         String longSummary = "a".repeat(5000);
 
         when(rssCollector.collect()).thenReturn(List.of(
@@ -86,7 +94,7 @@ class OfficialArticleServiceTest {
 
     @Test
     void classifiesAnthropicNewsAsNews() {
-        OfficialArticleService service = new OfficialArticleService(rssCollector);
+        OfficialArticleService service = new OfficialArticleService(rssCollector, FIXED_CLOCK);
 
         when(rssCollector.collect()).thenReturn(List.of(
                 new RssArticle(
@@ -102,5 +110,61 @@ class OfficialArticleServiceTest {
 
         assertThat(articles.getFirst().contentType()).isEqualTo("News");
         assertThat(articles.getFirst().provider()).isEqualTo("Anthropic");
+    }
+
+    @Test
+    void excludesArticlesOlderThanSixMonthsOrWithoutDate() {
+        OfficialArticleService service = new OfficialArticleService(rssCollector, FIXED_CLOCK);
+
+        when(rssCollector.collect()).thenReturn(List.of(
+                new RssArticle("OpenAI Research", "Fresh", "https://example.com/fresh", "fresh", OffsetDateTime.parse("2026-04-01T10:00:00Z")),
+                new RssArticle("OpenAI Research", "Too old", "https://example.com/old", "old", OffsetDateTime.parse("2025-09-01T10:00:00Z")),
+                new RssArticle("OpenAI Research", "Missing date", "https://example.com/missing", "missing", null)
+        ));
+
+        List<OfficialArticleService.OfficialArticle> articles = service.fetchArticles();
+
+        assertThat(articles).extracting(OfficialArticleService.OfficialArticle::title)
+                .containsExactly("Fresh");
+    }
+
+    @Test
+    void infersPublishedDateFromEnglishTitleWhenMissing() {
+        OfficialArticleService service = new OfficialArticleService(rssCollector, FIXED_CLOCK);
+
+        when(rssCollector.collect()).thenReturn(List.of(
+                new RssArticle(
+                        "Anthropic Research",
+                        "Apr 9, 2026 Policy Trustworthy agents in practice",
+                        "https://www.anthropic.com/research/trustworthy-agents",
+                        "summary",
+                        null
+                )
+        ));
+
+        List<OfficialArticleService.OfficialArticle> articles = service.fetchArticles();
+
+        assertThat(articles).singleElement()
+                .satisfies(article -> assertThat(article.publishedAt()).isNotNull());
+    }
+
+    @Test
+    void infersPublishedDateFromKoreanTitleWhenMissing() {
+        OfficialArticleService service = new OfficialArticleService(rssCollector, FIXED_CLOCK);
+
+        when(rssCollector.collect()).thenReturn(List.of(
+                new RssArticle(
+                        "OpenAI Research",
+                        "Extending single-minus amplitudes to gravitons 리서치 2026년 3월 4일",
+                        "https://openai.com/index/extending-single-minus-amplitudes-to-gravitons/",
+                        "summary",
+                        null
+                )
+        ));
+
+        List<OfficialArticleService.OfficialArticle> articles = service.fetchArticles();
+
+        assertThat(articles).singleElement()
+                .satisfies(article -> assertThat(article.publishedAt()).isNotNull());
     }
 }

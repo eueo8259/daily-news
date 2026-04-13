@@ -1,7 +1,18 @@
 import { expect, test } from "@playwright/test";
 
 test("@real shows collected articles from the real backend", async ({ page }) => {
+  const articlesResponse = page.waitForResponse((response) =>
+    response.url().includes("/api/articles") && response.request().method() === "GET",
+  );
+  const likedResponse = page.waitForResponse((response) =>
+    response.url().includes("/api/articles/liked") && response.request().method() === "GET",
+  );
+
   await page.goto("/");
+  await Promise.all([articlesResponse, likedResponse]);
+
+  const loadingState = page.getByText("Loading articles.");
+  await loadingState.waitFor({ state: "hidden" }).catch(() => undefined);
 
   await expect(page.getByRole("heading", { name: "Latest official articles" })).toBeVisible();
   await expect(page.getByRole("button", { name: /OpenAI \(/ })).toBeVisible();
