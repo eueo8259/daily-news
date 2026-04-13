@@ -1,28 +1,67 @@
-# Implementation Research
+# Generator Research
 
-## 1. 현재 병목
-- 지금 가장 큰 문제는 "어제 기사만 고르기"보다 "수집 입력 자체가 안정적이지 않다"는 점이다.
-- 실제 실행에서 일부 피드는 정상 수집되지만, 일부 피드는 RSS URL이 깨졌거나 XML 형식이 불안정하다.
-- 대표적으로 Google AI Blog, Anthropic News, OpenAI Research Index가 현재 RSS 수집 경로에서 실패한다.
+## Current Product Goal
+- Collect official OpenAI and Anthropic articles.
+- Return only articles from roughly the last 6 months.
+- Persist liked articles in MySQL.
+- Show the live article list and the liked article list in the frontend.
 
-## 2. 왜 막히는가
-- 수집기는 한 피드라도 실패하면 전체는 계속 진행하지만, 깨진 피드가 계속 경고를 만들고 실제 수집 신뢰도를 떨어뜨린다.
-- Anthropic과 OpenAI Research Index는 현재 설정된 RSS URL이 404를 반환한다.
-- Google AI Blog는 현재 설정된 RSS 경로에서 XML 파싱 오류를 만든다.
+## Why This Shape Fits Better
+- The main feed stays live and avoids mixing old accumulated DB data into the reading list.
+- Persistence is limited to actual user intent: liked articles.
+- The 6-month boundary keeps the feed closer to current material without needing deep archive crawling.
+- The UI is now split into two user-facing views:
+  - `All articles`
+  - `Liked articles`
+  so the collected feed and the saved list are no longer mixed into one section.
 
-## 3. 지금 단계에서 필요한 방향
-- 날짜 필터링은 잠시 옆으로 두고, 먼저 "정상 RSS만 안정적으로 모은다"에 집중해야 한다.
-- RSS로 안정적으로 가져올 수 없는 소스는 당장 RSS 수집 대상에서 빼기보다 HTML 확장 포인트로 분리하는 편이 안전하다.
-- 즉 수집 계층을 아래처럼 나누는 것이 맞다.
-  - RSS로 안정 수집 가능한 소스
-  - HTML 수집기로 나중에 붙일 소스
+## Current Backend Shape
+- [ArticleController.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/api/ArticleController.java)
+  - exposes `GET /api/articles`
+  - exposes `GET /api/articles/liked`
+  - exposes `POST /api/articles/liked`
+  - exposes `DELETE /api/articles/liked`
+- [OfficialArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/OfficialArticleService.java)
+  - collects, normalizes, deduplicates, filters to the last 6 months, and sorts official articles
+  - uses `publishedAt` from the collector first, then falls back to parsing English/Korean dates from article titles when needed
+- [LikedArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticleService.java)
+  - persists liked article metadata to MySQL
+- [LikedArticle.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticle.java)
+  - stores liked article rows
+- [RssCollector.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/rss/RssCollector.java)
+  - dispatches official source collection
+- [OfficialHtmlCollector.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/rss/OfficialHtmlCollector.java)
+  - parses OpenAI and Anthropic HTML pages
+  - currently focuses on research/news article links rather than general docs/guides pages
 
-## 4. 이번 수정 방향
-- `application.yml`의 피드 정의를 실제 안정성 기준으로 재정렬한다.
-- 현재 깨진 Google AI Blog, Anthropic News, OpenAI Research Index는 `HTML` 타입으로 내려서 RSS 수집기에서 제외한다.
-- 수집기 테스트에는 malformed XML 피드가 섞여 있어도 다른 피드는 계속 수집된다는 케이스를 추가한다.
+## Persistence Boundary
+- Collected articles are not stored in MySQL.
+- Only liked articles are stored in MySQL.
+- This keeps the collector stateless while still giving users a durable saved list.
 
-## 5. 기대 효과
-- `POST /api/digest/run`이 깨진 특정 소스 때문에 흔들리지 않는다.
-- 정상 RSS 소스만으로도 최소 수집 파이프라인은 안정적으로 유지된다.
-- 이후 Google, Anthropic은 별도 HTML 수집기로 확장할 수 있다.
+## Date Boundary
+- The feed keeps only articles whose resolved `publishedAt` is within roughly the last 6 months.
+- `publishedAt` can come from:
+  - HTML date metadata near the article link
+  - English date text inside the article title
+  - Korean date text inside the article title
+- If no usable date can be resolved, the article is currently excluded from the live list.
+
+## Current Frontend Shape
+- [App.tsx](C:/ai-daily-news/frontend/src/App.tsx)
+  - loads `/api/articles` and `/api/articles/liked`
+  - renders an `All articles` view
+  - renders a separate `Liked articles` view
+  - supports like/unlike
+  - keeps provider/content filters on the live article view
+
+## Known Current Limitation
+- Title extraction is still imperfect for some research/news cards.
+- Some titles include extra category or date text from the source card.
+- This does not block the main flow, but it is still a quality issue worth a later cleanup pass.
+
+## Runtime Model
+- MySQL: `docker compose up -d mysql`
+- Local secrets: `.env` copied from `.env.example`
+- Backend: `.\gradlew.bat bootRun` after loading `.env`
+- Frontend: `npm.cmd run dev`

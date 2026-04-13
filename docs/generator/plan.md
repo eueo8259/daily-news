@@ -1,33 +1,30 @@
-# Implementation Plan
+# Generator Plan
 
-## 1. 목표
-- 이번 단계 목표는 날짜 필터링이 아니라 수집 파이프라인 안정화다.
-- 기준은 "깨진 소스가 있어도 정상 소스는 계속 수집되고 저장된다"이다.
+## Objective
+Extend the current article collector so that it:
+1. only returns roughly the last 6 months of articles
+2. persists liked articles in MySQL
+3. lets the frontend show an `All articles` page and a separate `Liked articles` page
 
-## 2. 작업 범위
-- RSS 소스 설정 정리
-- 수집기 장애 허용 테스트 보강
-- 실제 수집 실행 재검증
+## Implementation Steps
+1. Re-introduce minimal JPA/MySQL support only for liked articles.
+2. Add `LikedArticle` entity, repository, and service.
+3. Filter collected articles by `publishedAt >= now - 6 months`.
+   - Use collector date metadata first.
+   - Fall back to parsing title dates when metadata is missing.
+4. Extend `/api/articles` to include `liked`.
+5. Add liked article APIs for list/save/delete.
+6. Update the frontend to:
+   - toggle like/unlike
+   - separate the collected list and liked list into different views
+   - keep provider/content filters for the live list
+7. Update runtime docs and local run skill for MySQL.
+8. Re-run backend test/build and frontend build/e2e checks.
 
-## 3. 구현 단계
-1. 피드 설정 재정리
-   - 현재 RSS로 실패하는 소스를 `HTML` 타입으로 이동한다.
-   - 안정적으로 응답하는 RSS 소스만 RSS 수집기에 남긴다.
-
-2. 수집기 테스트 보강
-   - malformed XML 응답이 있어도 다른 피드는 수집되는지 확인한다.
-   - 비-RSS 소스는 현재 단계에서 건너뛰는 동작을 유지한다.
-
-3. 실제 실행 확인
-   - `POST /api/digest/run`으로 수집을 다시 실행한다.
-   - 로그에 기존 Google/Anthropic RSS 오류가 사라졌는지 확인한다.
-
-## 4. 이번 단계에서 하지 않는 것
-- 어제 날짜 필터링 정교화
-- 프론트 목록 UI 개편
-- HTML 수집기 실제 구현
-
-## 5. 완료 기준
-- 수집 실행이 정상 완료된다.
-- 깨진 RSS 소스 때문에 전체 수집이 흔들리지 않는다.
-- 현재 설정된 안정 RSS만으로 기사 수집이 이어진다.
+## Acceptance Criteria
+- `/api/articles` returns only articles from roughly the last 6 months.
+- Each live article includes whether it is already liked.
+- Users can like an article and persist it in MySQL.
+- Users can unlike an article.
+- Users can move between the full collected list and the liked article list without mixing the two views.
+- Local runtime docs mention MySQL again.

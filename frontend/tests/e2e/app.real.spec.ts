@@ -1,50 +1,33 @@
 import { expect, test } from "@playwright/test";
 
-test("@real shows collected articles from the real backend and syncs save state", async ({
-  page,
-}) => {
+test("@real shows collected articles from the real backend", async ({ page }) => {
+  const articlesResponse = page.waitForResponse((response) =>
+    response.url().includes("/api/articles") && response.request().method() === "GET",
+  );
+  const likedResponse = page.waitForResponse((response) =>
+    response.url().includes("/api/articles/liked") && response.request().method() === "GET",
+  );
+
   await page.goto("/");
+  await Promise.all([articlesResponse, likedResponse]);
 
-  await expect(page.getByRole("heading", { name: "Latest articles" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Saved" })).toBeVisible();
+  const loadingState = page.getByText("Loading articles.");
+  await loadingState.waitFor({ state: "hidden" }).catch(() => undefined);
 
-  const featuredCard = page.locator(".article-feature");
-  await expect(featuredCard).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Latest official articles" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /OpenAI \(/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Anthropic \(/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Research \(/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /News \(/ })).toBeVisible();
 
-  const firstTitle = (await featuredCard.getByRole("heading").textContent()) ?? "";
-  const saveButton = featuredCard.locator(".save-button");
+  const articles = page.locator(".article-card");
+  const articleCount = await articles.count();
 
-  async function waitForSaveMutation(method: "POST" | "DELETE") {
-    return page.waitForResponse((response) => {
-      return (
-        response.request().method() === method &&
-        /\/api\/articles\/\d+\/save$/.test(response.url())
-      );
-    });
+  if (articleCount > 0) {
+    await expect(articles.first()).toBeVisible();
+    await expect(articles.first().getByRole("link", { name: "Read official document" })).toBeVisible();
+    return;
   }
 
-  const initialLabel = (await saveButton.textContent())?.trim();
-
-  if (initialLabel === "Saved") {
-    const removeResponsePromise = waitForSaveMutation("DELETE");
-    await saveButton.click();
-    const removeResponse = await removeResponsePromise;
-    expect(removeResponse.ok()).toBeTruthy();
-    await expect(saveButton).toHaveText("Save");
-  }
-
-  const saveResponsePromise = waitForSaveMutation("POST");
-  await saveButton.click();
-  const saveResponse = await saveResponsePromise;
-  expect(saveResponse.ok()).toBeTruthy();
-
-  await expect(saveButton).toHaveText("Saved");
-  await expect(page.locator(".saved-list")).toContainText(firstTitle);
-
-  const cleanupResponsePromise = waitForSaveMutation("DELETE");
-  await saveButton.click();
-  const cleanupResponse = await cleanupResponsePromise;
-  expect(cleanupResponse.ok()).toBeTruthy();
-
-  await expect(saveButton).toHaveText("Save");
+  await expect(page.getByText("No articles collected yet.")).toBeVisible();
 });

@@ -1,56 +1,65 @@
-# Execution
+# Generator Execution
 
-## 1. Summary
-- This rework focused on the remaining evaluator gap in `design_quality` and `originality`.
-- Runtime behavior and browser verification were already green, so this pass stayed within the presentation layer.
-- The screen was pushed away from a generic dashboard look and toward a more editorial reading-board identity.
+## Summary
+- Kept the live official article collector.
+- Added a 6-month recency boundary for the live feed.
+- Added MySQL-backed liked-article persistence.
+- Split the frontend into `All articles` and `Liked articles` views.
 
-## 2. What Changed
-- `frontend/src/App.tsx`
-  - Added a masthead-style header with issue date and a short deck.
-  - Kept the same article loading and save flow.
-  - Kept the same main sections and E2E-relevant structure.
-  - Added numbered treatment for secondary articles.
-- `frontend/src/styles.css`
-  - Reworked the visual system to a warmer paper palette.
-  - Strengthened the masthead and section hierarchy.
-  - Turned the main column into a more editorial board layout.
-  - Reduced the generic dashboard feel while keeping the UI calm.
-- `frontend/tests/e2e/app.spec.ts`
-  - Kept the existing coverage aligned with the current English copy.
-- `frontend/tests/e2e/app.real.spec.ts`
-  - Kept the real-backend smoke path aligned with the current save flow.
+## Code Changes
+- Backend:
+  - [OfficialArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/OfficialArticleService.java)
+    - filters the live feed to roughly the last 6 months
+    - falls back to parsing English/Korean dates from article titles when needed
+  - [ArticleController.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/api/ArticleController.java)
+    - returns `liked` state on live articles
+    - exposes liked list/save/delete APIs
+  - [LikedArticle.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticle.java)
+  - [LikedArticleRepository.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticleRepository.java)
+  - [LikedArticleService.java](C:/ai-daily-news/backend/ai-daily-news/src/main/java/aidailynews/backend/article/LikedArticleService.java)
+  - [application.yml](C:/ai-daily-news/backend/ai-daily-news/src/main/resources/application.yml)
+    - MySQL datasource restored for liked persistence without tracked credentials
+  - [docker-compose.yml](C:/ai-daily-news/docker-compose.yml)
+    - local MySQL runtime added back with `.env`-driven credentials
+- Frontend:
+  - [App.tsx](C:/ai-daily-news/frontend/src/App.tsx)
+    - separates `All articles` and `Liked articles`
+    - supports like/unlike
+  - [styles.css](C:/ai-daily-news/frontend/src/styles.css)
+    - adds page-tab and like-button styles
 
-## 3. Design Direction
-- The previous revision was clean but still visually conservative.
-- This revision adds more identity through:
-  - a clearer masthead
-  - an issue-date treatment
-  - a warmer paper-like surface system
-  - stronger serif hierarchy
-  - numbered list cues for the article stream
-- The goal was to increase distinctiveness without bringing back clutter.
-- In the latest pass, the layout was rebalanced to address evaluator feedback about left-heavy composition.
-- The header is now split into a copy block and an edition card, and the lead story is split into a reading area and a supporting rail.
+## Verification
+- Backend:
+  - `.\gradlew.bat test build`
+  - status: pass
+- Frontend:
+  - `npm.cmd run build`
+  - status: pass
+  - `npm.cmd run test:e2e`
+  - status: pass
+  - `npm.cmd run test:e2e:real`
+  - status: pass
 
-## 4. Scope Control
-- No backend behavior was changed in this pass.
-- No API contract was changed in this pass.
-- Save / unsave behavior remained the same.
-- The work stayed focused on UI presentation and verification alignment.
+## Runtime Evidence
+- MySQL:
+  - `docker compose up -d mysql`
+  - confirmed healthy in local runtime
+  - `docker compose ps` shows `ai-daily-news-mysql` healthy on `3307`
+- Local secrets:
+  - runtime now expects `.env` copied from `.env.example`
+  - tracked files no longer carry concrete MySQL usernames or passwords
+- Backend runtime:
+  - `GET http://127.0.0.1:8080/api/articles`
+  - confirmed non-empty JSON response after the date-parsing fix
+  - current rerun returned `40` live articles
+- Frontend runtime:
+  - `http://127.0.0.1:5173`
+  - confirmed responding with `200`
+- Real smoke:
+  - `npm.cmd run test:e2e:real`
+  - passed after the smoke script prepared Docker/MySQL and backend runtime before launching Playwright
 
-## 5. Verification
-- Frontend build
-  - Command: `C:\Program Files\nodejs\npm.cmd run build`
-  - Result: pass
-- Mocked browser verification
-  - Command: `C:\Program Files\nodejs\npm.cmd run test:e2e`
-  - Result: pass
-- Real backend browser smoke
-  - Command: `C:\Program Files\nodejs\npm.cmd run test:e2e:real`
-  - Result: pass
-
-## 6. Remaining Notes
-- Formatter is still not defined in the repository scripts.
-- Linter is still not defined in the repository scripts.
-- The current pass improves the visual identity, but future branding work could still push the product further if needed.
+## Current Limitation
+- Title extraction is still imperfect for some research/news cards.
+- Some titles still include extra source-card metadata.
+- This is a content-quality issue, not a blocking runtime/verification issue.
