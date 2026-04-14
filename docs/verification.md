@@ -28,17 +28,22 @@
 - test/build:
   - `.\gradlew.bat test build`
 - local run:
-  - load `.env` into the shell first
-  - PowerShell example:
-    - `Get-Content .env | Where-Object { $_ -match '^[A-Z_]+=' } | ForEach-Object { $name, $value = $_ -split '=', 2; Set-Item -Path \"Env:$name\" -Value $value }`
-  - `.\gradlew.bat bootRun`
+  - preferred:
+    - `powershell -ExecutionPolicy Bypass -File .\scripts\run-local-app.ps1`
+  - the script handles:
+    - `.env` loading
+    - `GRADLE_USER_HOME`
+    - stale process cleanup
+    - backend startup health checks
 
 ## Frontend
 - workdir: `frontend`
 - build:
   - `npm.cmd run build`
 - local run:
-  - `npm.cmd run dev`
+  - preferred:
+    - `powershell -ExecutionPolicy Bypass -File .\scripts\run-local-app.ps1`
+  - the script handles frontend startup and health checks too
 
 ## UI Automation
 - mocked e2e:
@@ -48,23 +53,23 @@
   - this command now prepares Docker/MySQL and the backend before running the real Playwright smoke
 
 ## Runtime Checks
-1. Start MySQL.
-2. Start backend.
-3. Confirm:
+1. Run `powershell -ExecutionPolicy Bypass -File .\scripts\run-local-app.ps1`.
+2. Confirm:
    - `GET http://127.0.0.1:8080/api/articles`
    - `GET http://127.0.0.1:8080/api/articles/liked`
-4. Start frontend.
-5. Confirm:
+3. Confirm:
    - `http://127.0.0.1:5173`
 
 ## Real Smoke Notes
 - `npm.cmd run test:e2e:real` uses [run-real-e2e.ps1](C:/ai-daily-news/scripts/run-real-e2e.ps1).
+- local app startup uses [run-local-app.ps1](C:/ai-daily-news/scripts/run-local-app.ps1).
 - The script:
   - requires `.env`
   - starts Docker Desktop when the daemon is unavailable
   - runs `docker compose up -d mysql`
   - waits for MySQL health
-  - starts backend `bootRun` if `8080` is not already responding
+  - starts backend `bootRun` with workspace-local `GRADLE_USER_HOME`
+  - replaces stale unhealthy `8080` / `5173` runtime processes when needed
   - runs the real Playwright smoke after the runtime is ready
 
 ## Evaluator Evidence
