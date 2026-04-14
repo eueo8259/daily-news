@@ -1,6 +1,6 @@
-package aidailynews.backend.rss;
+package aidailynews.backend.infrastructure.collection;
 
-import aidailynews.backend.config.RssProperties.FeedSource;
+import aidailynews.backend.config.OfficialSourceProperties.Source;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -52,16 +52,16 @@ public class OfficialHtmlCollector {
         this.restClient = restClient;
     }
 
-    public List<RssArticle> collect(FeedSource feedSource) {
+    public List<CollectedArticle> collect(Source source) {
         try {
-            URI baseUri = URI.create(feedSource.url());
+            URI baseUri = URI.create(source.url());
             if (!isSupportedOfficialSource(baseUri)) {
-                log.debug("Skipping unsupported official HTML source: {}", feedSource.url());
+                log.debug("Skipping unsupported official HTML source: {}", source.url());
                 return List.of();
             }
 
             String html = restClient.get()
-                    .uri(feedSource.url())
+                    .uri(source.url())
                     .retrieve()
                     .body(String.class);
 
@@ -70,24 +70,24 @@ public class OfficialHtmlCollector {
             }
 
             if (isOpenAiBlogSource(baseUri)) {
-                return collectArticles(feedSource, html, baseUri, resolveOpenAiSourceKind(feedSource));
+                return collectArticles(source, html, baseUri, resolveOpenAiSourceKind(source));
             }
             if (isAnthropicBlogSource(baseUri)) {
-                return collectArticles(feedSource, html, baseUri, resolveAnthropicSourceKind(feedSource));
+                return collectArticles(source, html, baseUri, resolveAnthropicSourceKind(source));
             }
 
-            log.debug("Skipping unsupported official HTML source: {}", feedSource.url());
+            log.debug("Skipping unsupported official HTML source: {}", source.url());
             return List.of();
         } catch (Exception exception) {
-            log.warn("Failed to collect official HTML source from {} ({})", feedSource.name(), feedSource.url(), exception);
+            log.warn("Failed to collect official HTML source from {} ({})", source.name(), source.url(), exception);
             return List.of();
         }
     }
 
-    private List<RssArticle> collectArticles(FeedSource feedSource, String html, URI baseUri, SourceKind sourceKind) {
+    private List<CollectedArticle> collectArticles(Source source, String html, URI baseUri, SourceKind sourceKind) {
         Matcher matcher = ANCHOR_PATTERN.matcher(html);
-        Map<String, RssArticle> uniqueArticles = new LinkedHashMap<>();
-        String sourceUrl = feedSource.url();
+        Map<String, CollectedArticle> uniqueArticles = new LinkedHashMap<>();
+        String sourceUrl = source.url();
 
         while (matcher.find()) {
             String resolvedUrl = resolveUrl(baseUri, matcher.group(1));
@@ -124,7 +124,7 @@ public class OfficialHtmlCollector {
             OffsetDateTime publishedAt = extractPublishedAt(nearby);
             uniqueArticles.putIfAbsent(
                     resolvedUrl,
-                    new RssArticle(feedSource.name(), title, resolvedUrl, null, publishedAt)
+                    new CollectedArticle(source.name(), title, resolvedUrl, null, publishedAt)
             );
         }
 
@@ -301,16 +301,16 @@ public class OfficialHtmlCollector {
                 && uri.getHost().endsWith("anthropic.com");
     }
 
-    private SourceKind resolveOpenAiSourceKind(FeedSource feedSource) {
-        String sourceName = feedSource.name() == null ? "" : feedSource.name().toLowerCase(Locale.ROOT);
+    private SourceKind resolveOpenAiSourceKind(Source source) {
+        String sourceName = source.name() == null ? "" : source.name().toLowerCase(Locale.ROOT);
         if (sourceName.contains("research")) {
             return SourceKind.OPENAI_RESEARCH;
         }
         return SourceKind.OPENAI_NEWS;
     }
 
-    private SourceKind resolveAnthropicSourceKind(FeedSource feedSource) {
-        String sourceName = feedSource.name() == null ? "" : feedSource.name().toLowerCase(Locale.ROOT);
+    private SourceKind resolveAnthropicSourceKind(Source source) {
+        String sourceName = source.name() == null ? "" : source.name().toLowerCase(Locale.ROOT);
         if (sourceName.contains("research")) {
             return SourceKind.ANTHROPIC_RESEARCH;
         }

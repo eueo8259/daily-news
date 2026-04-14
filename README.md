@@ -49,7 +49,7 @@ OpenAI와 Anthropic의 공식 아티클을 모아 보고, 마음에 드는 글�
 ```mermaid
 flowchart LR
   A["OpenAI / Anthropic official pages"] --> B["OfficialHtmlCollector"]
-  B --> C["RssCollector"]
+  B --> C["OfficialSourceCollector"]
   C --> D["OfficialArticleService"]
   D --> E["GET /api/articles"]
   F["MySQL liked_articles"] --> G["GET/POST/DELETE /api/articles/liked"]

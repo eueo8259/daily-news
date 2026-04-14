@@ -1,19 +1,19 @@
-package aidailynews.backend.rss;
+package aidailynews.backend.infrastructure.collection;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withServerError;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-import aidailynews.backend.config.RssProperties;
-import aidailynews.backend.config.RssProperties.FeedSource;
+import aidailynews.backend.config.OfficialSourceProperties;
+import aidailynews.backend.config.OfficialSourceProperties.Source;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
-class RssCollectorTest {
+class OfficialSourceCollectorTest {
 
     @Test
     void collectsArticlesFromSupportedOfficialHtmlSources() {
@@ -47,22 +47,22 @@ class RssCollectorTest {
                         """, MediaType.TEXT_HTML));
 
         RestClient restClient = restClientBuilder.build();
-        RssCollector collector = new RssCollector(
-                new RssProperties(List.of(
-                        new FeedSource("OpenAI Research", "https://openai.com/ko-KR/news/research/"),
-                        new FeedSource("Anthropic Research", "https://www.anthropic.com/research")
+        OfficialSourceCollector collector = new OfficialSourceCollector(
+                new OfficialSourceProperties(List.of(
+                        new Source("OpenAI Research", "https://openai.com/ko-KR/news/research/"),
+                        new Source("Anthropic Research", "https://www.anthropic.com/research")
                 )),
                 new OfficialHtmlCollector(restClient)
         );
 
-        List<RssArticle> articles = collector.collect();
+        List<CollectedArticle> articles = collector.collect();
 
         assertThat(articles).hasSize(2);
         assertThat(articles)
-                .extracting(RssArticle::sourceName)
+                .extracting(CollectedArticle::sourceName)
                 .containsExactly("OpenAI Research", "Anthropic Research");
         assertThat(articles)
-                .extracting(RssArticle::url)
+                .extracting(CollectedArticle::url)
                 .containsExactly(
                         "https://openai.com/index/how-we-monitor-internal-coding-agents-misalignment/",
                         "https://www.anthropic.com/research/how-ai-is-transforming-work-at-anthropic"
@@ -89,15 +89,15 @@ class RssCollectorTest {
                         """, MediaType.TEXT_HTML));
 
         RestClient restClient = restClientBuilder.build();
-        RssCollector collector = new RssCollector(
-                new RssProperties(List.of(
-                        new FeedSource("OpenAI Research", "https://openai.com/ko-KR/news/research/"),
-                        new FeedSource("Anthropic Research", "https://www.anthropic.com/research")
+        OfficialSourceCollector collector = new OfficialSourceCollector(
+                new OfficialSourceProperties(List.of(
+                        new Source("OpenAI Research", "https://openai.com/ko-KR/news/research/"),
+                        new Source("Anthropic Research", "https://www.anthropic.com/research")
                 )),
                 new OfficialHtmlCollector(restClient)
         );
 
-        List<RssArticle> articles = collector.collect();
+        List<CollectedArticle> articles = collector.collect();
 
         assertThat(articles).hasSize(1);
         assertThat(articles.getFirst().sourceName()).isEqualTo("Anthropic Research");
@@ -137,19 +137,19 @@ class RssCollectorTest {
                         """, MediaType.TEXT_HTML));
 
         RestClient restClient = restClientBuilder.build();
-        RssCollector collector = new RssCollector(
-                new RssProperties(List.of(
-                        new FeedSource("OpenAI News", "https://openai.com/news/"),
-                        new FeedSource("Anthropic News", "https://www.anthropic.com/news")
+        OfficialSourceCollector collector = new OfficialSourceCollector(
+                new OfficialSourceProperties(List.of(
+                        new Source("OpenAI News", "https://openai.com/news/"),
+                        new Source("Anthropic News", "https://www.anthropic.com/news")
                 )),
                 new OfficialHtmlCollector(restClient)
         );
 
-        List<RssArticle> articles = collector.collect();
+        List<CollectedArticle> articles = collector.collect();
 
         assertThat(articles).hasSize(2);
         assertThat(articles)
-                .extracting(RssArticle::url)
+                .extracting(CollectedArticle::url)
                 .containsExactly(
                         "https://openai.com/index/next-phase-of-enterprise-ai/",
                         "https://www.anthropic.com/news/prompting-practices"

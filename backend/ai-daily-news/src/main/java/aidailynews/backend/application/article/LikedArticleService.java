@@ -1,5 +1,9 @@
-package aidailynews.backend.article;
+package aidailynews.backend.application.article;
 
+import aidailynews.backend.application.article.command.SaveLikedArticleCommand;
+import aidailynews.backend.domain.likedarticle.LikedArticle;
+import aidailynews.backend.infrastructure.persistence.likedarticle.LikedArticleEntity;
+import aidailynews.backend.infrastructure.persistence.likedarticle.LikedArticleJpaRepository;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -12,10 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LikedArticleService {
 
-    private final LikedArticleRepository likedArticleRepository;
+    private final LikedArticleJpaRepository likedArticleRepository;
     private final Clock clock;
 
-    public LikedArticleService(LikedArticleRepository likedArticleRepository, Clock clock) {
+    public LikedArticleService(LikedArticleJpaRepository likedArticleRepository, Clock clock) {
         this.likedArticleRepository = likedArticleRepository;
         this.clock = clock;
     }
@@ -27,22 +31,22 @@ public class LikedArticleService {
         }
 
         return likedArticleRepository.findByUrlIn(urls).stream()
-                .map(LikedArticle::getUrl)
+                .map(LikedArticleEntity::getUrl)
                 .collect(Collectors.toSet());
     }
 
     @Transactional(readOnly = true)
-    public List<LikedArticleSnapshot> listLikedArticles() {
+    public List<LikedArticle> listLikedArticles() {
         return likedArticleRepository.findAllByOrderByLikedAtDesc().stream()
-                .map(LikedArticleSnapshot::from)
+                .map(LikedArticleService::toDomain)
                 .toList();
     }
 
     @Transactional
-    public LikedArticleSnapshot saveLike(SaveLikedArticleCommand command) {
+    public LikedArticle saveLike(SaveLikedArticleCommand command) {
         OffsetDateTime likedAt = OffsetDateTime.now(clock);
 
-        LikedArticle likedArticle = likedArticleRepository.findByUrl(command.url())
+        LikedArticleEntity likedArticle = likedArticleRepository.findByUrl(command.url())
                 .map(existing -> {
                     existing.refreshFrom(
                             command.provider(),
@@ -55,7 +59,7 @@ public class LikedArticleService {
                     );
                     return existing;
                 })
-                .orElseGet(() -> new LikedArticle(
+                .orElseGet(() -> new LikedArticleEntity(
                         command.provider(),
                         command.contentType(),
                         command.title(),
@@ -66,7 +70,7 @@ public class LikedArticleService {
                         likedAt
                 ));
 
-        return LikedArticleSnapshot.from(likedArticleRepository.save(likedArticle));
+        return toDomain(likedArticleRepository.save(likedArticle));
     }
 
     @Transactional
@@ -78,38 +82,16 @@ public class LikedArticleService {
         likedArticleRepository.deleteByUrl(url.trim());
     }
 
-    public record SaveLikedArticleCommand(
-            String provider,
-            String contentType,
-            String title,
-            String source,
-            String summary,
-            String url,
-            OffsetDateTime publishedAt
-    ) {
-    }
-
-    public record LikedArticleSnapshot(
-            String provider,
-            String contentType,
-            String title,
-            String source,
-            String summary,
-            String url,
-            OffsetDateTime publishedAt,
-            OffsetDateTime likedAt
-    ) {
-        static LikedArticleSnapshot from(LikedArticle likedArticle) {
-            return new LikedArticleSnapshot(
-                    likedArticle.getProvider(),
-                    likedArticle.getContentType(),
-                    likedArticle.getTitle(),
-                    likedArticle.getSource(),
-                    likedArticle.getSummary(),
-                    likedArticle.getUrl(),
-                    likedArticle.getPublishedAt(),
-                    likedArticle.getLikedAt()
-            );
-        }
+    private static LikedArticle toDomain(LikedArticleEntity likedArticle) {
+        return new LikedArticle(
+                likedArticle.getProvider(),
+                likedArticle.getContentType(),
+                likedArticle.getTitle(),
+                likedArticle.getSource(),
+                likedArticle.getSummary(),
+                likedArticle.getUrl(),
+                likedArticle.getPublishedAt(),
+                likedArticle.getLikedAt()
+        );
     }
 }

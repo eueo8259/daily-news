@@ -11,8 +11,8 @@ spring:
     open-in-view: false
 
 app:
-  rss:
-    feeds:
+  official-sources:
+    sources:
       - name: OpenAI Research
         url: https://openai.com/ko-KR/news/research/
       - name: OpenAI News
