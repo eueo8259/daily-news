@@ -1,7 +1,8 @@
-package aidailynews.backend.article;
+package aidailynews.backend.application.article;
 
-import aidailynews.backend.rss.RssArticle;
-import aidailynews.backend.rss.RssCollector;
+import aidailynews.backend.domain.article.OfficialArticle;
+import aidailynews.backend.infrastructure.collection.CollectedArticle;
+import aidailynews.backend.infrastructure.collection.OfficialSourceCollector;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -32,18 +33,15 @@ public class OfficialArticleService {
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern KOREAN_DATE_PATTERN = Pattern.compile(
-            "\\d{4}년\\s*\\d{1,2}월\\s*\\d{1,2}일"
+            "(\\d{4})년\\s*(\\d{1,2})월\\s*(\\d{1,2})일"
     );
     private static final DateTimeFormatter ENGLISH_DATE_FORMATTER =
             DateTimeFormatter.ofPattern("MMM d, uuuu", Locale.ENGLISH);
-    private static final DateTimeFormatter KOREAN_DATE_FORMATTER =
-            DateTimeFormatter.ofPattern("uuuu년 M월 d일");
-
-    private final RssCollector rssCollector;
+    private final OfficialSourceCollector officialSourceCollector;
     private final Clock clock;
 
-    public OfficialArticleService(RssCollector rssCollector, Clock clock) {
-        this.rssCollector = rssCollector;
+    public OfficialArticleService(OfficialSourceCollector officialSourceCollector, Clock clock) {
+        this.officialSourceCollector = officialSourceCollector;
         this.clock = clock;
     }
 
@@ -51,10 +49,11 @@ public class OfficialArticleService {
         Map<String, OfficialArticle> deduplicated = new LinkedHashMap<>();
         OffsetDateTime threshold = OffsetDateTime.now(clock).minusMonths(6);
 
-        for (RssArticle article : rssCollector.collect()) {
+        for (CollectedArticle article : officialSourceCollector.collect()) {
             if (article.url() == null || article.url().isBlank()) {
                 continue;
             }
+
             OffsetDateTime publishedAt = resolvePublishedAt(article);
             if (publishedAt == null || publishedAt.isBefore(threshold)) {
                 continue;
@@ -81,6 +80,43 @@ public class OfficialArticleService {
                 .toList();
     }
 
+    private OffsetDateTime resolvePublishedAt(CollectedArticle article) {
+        if (article.publishedAt() != null) {
+            return article.publishedAt();
+        }
+        return inferPublishedAtFromTitle(article.title());
+    }
+
+    private OffsetDateTime inferPublishedAtFromTitle(String title) {
+        if (title == null || title.isBlank()) {
+            return null;
+        }
+
+        Matcher englishMatcher = ENGLISH_DATE_PATTERN.matcher(title);
+        if (englishMatcher.find()) {
+            try {
+                LocalDate date = LocalDate.parse(englishMatcher.group(), ENGLISH_DATE_FORMATTER);
+                return date.atStartOfDay().atOffset(ZoneOffset.UTC);
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+
+        Matcher koreanMatcher = KOREAN_DATE_PATTERN.matcher(title);
+        if (koreanMatcher.find()) {
+            try {
+                LocalDate date = LocalDate.of(
+                        Integer.parseInt(koreanMatcher.group(1)),
+                        Integer.parseInt(koreanMatcher.group(2)),
+                        Integer.parseInt(koreanMatcher.group(3))
+                );
+                return date.atStartOfDay().atOffset(ZoneOffset.UTC);
+            } catch (RuntimeException ignored) {
+            }
+        }
+
+        return null;
+    }
+
     private String sanitizeSourceName(String sourceName) {
         if (sourceName == null || sourceName.isBlank()) {
             return "Official article";
@@ -88,9 +124,9 @@ public class OfficialArticleService {
         return sourceName.trim();
     }
 
-    private String inferProvider(RssArticle article) {
-        String sourceName = article.sourceName() == null ? "" : article.sourceName().toLowerCase();
-        String url = article.url() == null ? "" : article.url().toLowerCase();
+    private String inferProvider(CollectedArticle article) {
+        String sourceName = article.sourceName() == null ? "" : article.sourceName().toLowerCase(Locale.ROOT);
+        String url = article.url() == null ? "" : article.url().toLowerCase(Locale.ROOT);
 
         if (sourceName.contains("anthropic") || url.contains("anthropic")) {
             return "Anthropic";
@@ -98,9 +134,9 @@ public class OfficialArticleService {
         return "OpenAI";
     }
 
-    private String inferContentType(RssArticle article) {
-        String sourceName = article.sourceName() == null ? "" : article.sourceName().toLowerCase();
-        String url = article.url() == null ? "" : article.url().toLowerCase();
+    private String inferContentType(CollectedArticle article) {
+        String sourceName = article.sourceName() == null ? "" : article.sourceName().toLowerCase(Locale.ROOT);
+        String url = article.url() == null ? "" : article.url().toLowerCase(Locale.ROOT);
 
         if (sourceName.contains("research") || url.contains("/research/")) {
             return "Research";
@@ -138,49 +174,5 @@ public class OfficialArticleService {
         }
 
         return normalized.substring(0, MAX_SUMMARY_LENGTH);
-    }
-
-    private OffsetDateTime resolvePublishedAt(RssArticle article) {
-        if (article.publishedAt() != null) {
-            return article.publishedAt();
-        }
-        return inferPublishedAtFromTitle(article.title());
-    }
-
-    private OffsetDateTime inferPublishedAtFromTitle(String title) {
-        if (title == null || title.isBlank()) {
-            return null;
-        }
-
-        Matcher englishMatcher = ENGLISH_DATE_PATTERN.matcher(title);
-        if (englishMatcher.find()) {
-            try {
-                LocalDate date = LocalDate.parse(englishMatcher.group(), ENGLISH_DATE_FORMATTER);
-                return date.atStartOfDay().atOffset(ZoneOffset.UTC);
-            } catch (DateTimeParseException ignored) {
-            }
-        }
-
-        Matcher koreanMatcher = KOREAN_DATE_PATTERN.matcher(title);
-        if (koreanMatcher.find()) {
-            try {
-                LocalDate date = LocalDate.parse(koreanMatcher.group(), KOREAN_DATE_FORMATTER);
-                return date.atStartOfDay().atOffset(ZoneOffset.UTC);
-            } catch (DateTimeParseException ignored) {
-            }
-        }
-
-        return null;
-    }
-
-    public record OfficialArticle(
-            String provider,
-            String contentType,
-            String source,
-            String title,
-            String url,
-            String summary,
-            java.time.OffsetDateTime publishedAt
-    ) {
     }
 }

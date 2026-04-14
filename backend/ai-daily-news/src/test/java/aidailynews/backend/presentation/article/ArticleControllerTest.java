@@ -1,18 +1,18 @@
-package aidailynews.backend.api;
+package aidailynews.backend.presentation.article;
 
-import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import aidailynews.backend.article.LikedArticleService;
-import aidailynews.backend.article.LikedArticleService.LikedArticleSnapshot;
-import aidailynews.backend.article.LikedArticleService.SaveLikedArticleCommand;
-import aidailynews.backend.article.OfficialArticleService;
-import aidailynews.backend.article.OfficialArticleService.OfficialArticle;
+import aidailynews.backend.application.article.LikedArticleService;
+import aidailynews.backend.application.article.OfficialArticleService;
+import aidailynews.backend.application.article.command.SaveLikedArticleCommand;
+import aidailynews.backend.domain.article.OfficialArticle;
+import aidailynews.backend.domain.likedarticle.LikedArticle;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
@@ -98,7 +98,7 @@ class ArticleControllerTest {
     @Test
     void returnsLikedArticles() throws Exception {
         when(likedArticleService.listLikedArticles()).thenReturn(List.of(
-                new LikedArticleSnapshot(
+                new LikedArticle(
                         "Anthropic",
                         "Research",
                         "How AI is transforming work at Anthropic",
@@ -120,7 +120,7 @@ class ArticleControllerTest {
     @Test
     void savesLikedArticles() throws Exception {
         when(likedArticleService.saveLike(org.mockito.ArgumentMatchers.any(SaveLikedArticleCommand.class)))
-                .thenReturn(new LikedArticleSnapshot(
+                .thenReturn(new LikedArticle(
                         "OpenAI",
                         "News",
                         "The next phase of enterprise AI",

@@ -1,4 +1,4 @@
-package aidailynews.backend.article;
+package aidailynews.backend.infrastructure.persistence.likedarticle;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -10,7 +10,7 @@ import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "liked_articles")
-public class LikedArticle {
+public class LikedArticleEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -40,10 +40,10 @@ public class LikedArticle {
     @Column(nullable = false)
     private OffsetDateTime likedAt;
 
-    protected LikedArticle() {
+    protected LikedArticleEntity() {
     }
 
-    public LikedArticle(
+    public LikedArticleEntity(
             String provider,
             String contentType,
             String title,

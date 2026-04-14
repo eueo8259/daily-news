@@ -1,8 +1,8 @@
-package aidailynews.backend.rss;
+package aidailynews.backend.infrastructure.collection;
 
 import java.time.OffsetDateTime;
 
-public record RssArticle(
+public record CollectedArticle(
         String sourceName,
         String title,
         String url,
